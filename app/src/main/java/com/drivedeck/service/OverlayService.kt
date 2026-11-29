@@ -124,7 +124,7 @@ class OverlayService : Service() {
         val d = { v: Int -> Ui.dp(this, v) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.rounded(0xEE1A1F27.toInt(), d(16).toFloat())
+            background = Ui.rounded(0xFF141920.toInt(), d(16).toFloat())
             setPadding(d(12), d(8), d(12), d(12))
         }
 

@@ -7,8 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -30,9 +32,11 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(Ui.dp(context, 20), Ui.dp(context, 16), Ui.dp(context, 20), Ui.dp(context, 32))
         }
+        // Keep rows readable on wide head unit screens.
+        val maxWidth = minOf(resources.displayMetrics.widthPixels, Ui.dp(this, 720))
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Ui.BG)
-            addView(content)
+            addView(content, FrameLayout.LayoutParams(maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
         }
         setContentView(scroll)
     }

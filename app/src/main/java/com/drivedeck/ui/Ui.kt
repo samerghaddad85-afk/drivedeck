@@ -11,6 +11,8 @@ object Ui {
     const val BG = 0xFF0E1116.toInt()
     const val SURFACE = 0xFF1A1F27.toInt()
     const val SURFACE_ON = 0xFF24506A.toInt()
+    /** Buttons must stand out from both the top bar and the floating panel. */
+    const val BUTTON = 0xFF2F3846.toInt()
     const val ACCENT = 0xFF4FC3F7.toInt()
     const val TEXT = 0xFFE8EAED.toInt()
     const val MUTED = 0xFF9AA0A6.toInt()
@@ -30,7 +32,7 @@ object Ui {
             setTextColor(TEXT)
             isAllCaps = false
             textSize = 16f
-            background = rounded(SURFACE, dp(ctx, 12).toFloat())
+            background = rounded(BUTTON, dp(ctx, 12).toFloat())
             minWidth = dp(ctx, 52)
             minimumWidth = dp(ctx, 52)
             minHeight = dp(ctx, 52)
@@ -40,7 +42,7 @@ object Ui {
 
     /** Paints a button as switched on or off. */
     fun setOn(button: Button, on: Boolean) {
-        button.background = rounded(if (on) SURFACE_ON else SURFACE, dp(button.context, 12).toFloat())
+        button.background = rounded(if (on) SURFACE_ON else BUTTON, dp(button.context, 12).toFloat())
     }
 
     fun label(ctx: Context, s: String, sp: Float = 16f, color: Int = TEXT): TextView =
