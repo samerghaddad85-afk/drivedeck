@@ -1,0 +1,159 @@
+package com.drivedeck.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import com.drivedeck.data.AppRepository
+import com.drivedeck.data.BarItem
+import com.drivedeck.data.DeckPrefs
+
+class SettingsActivity : Activity() {
+
+    private lateinit var prefs: DeckPrefs
+    private lateinit var content: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = DeckPrefs(this)
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(context, 20), Ui.dp(context, 16), Ui.dp(context, 20), Ui.dp(context, 32))
+        }
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Ui.BG)
+            addView(content)
+        }
+        setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        content.removeAllViews()
+
+        section("الواجهة")
+        content.addView(seek({ "عدد أعمدة التطبيقات: $it" }, 3, 8, prefs.columns) { prefs.columns = it })
+
+        section("الشريط العلوي")
+        val order = prefs.barOrder
+        val enabled = prefs.barEnabled
+        order.forEachIndexed { index, id ->
+            val row = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+            val check = CheckBox(this).apply {
+                text = BarItem.label(id)
+                setTextColor(Ui.TEXT)
+                isChecked = id in enabled
+                isEnabled = id != BarItem.SETTINGS
+                setOnCheckedChangeListener { _, on ->
+                    prefs.barEnabled = if (on) prefs.barEnabled + id else prefs.barEnabled - id
+                }
+            }
+            row.addView(check, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(Ui.button(this, "▲") { move(order, index, -1) })
+            row.addView(Ui.button(this, "▼") { move(order, index, +1) })
+            content.addView(row)
+        }
+
+        section("اللوحة العائمة والخريطة")
+        content.addView(seek({ "عرض لوحة المكيف: $it٪" }, 20, 60, prefs.panelPercent) { prefs.panelPercent = it })
+        content.addView(seek({ "عرض نافذة الخريطة: $it٪" }, 25, 80, prefs.mapPercent) { prefs.mapPercent = it })
+
+        val mapLabel = prefs.mapPackage.ifBlank { "لم يُختر بعد" }
+        content.addView(Ui.button(this, "تطبيق الخريطة: $mapLabel") { chooseMapApp() })
+
+        content.addView(CheckBox(this).apply {
+            text = "تشغيل اللوحة العائمة تلقائياً بعد إقلاع الشاشة"
+            setTextColor(Ui.TEXT)
+            isChecked = prefs.autoStartOverlay
+            setOnCheckedChangeListener { _, on -> prefs.autoStartOverlay = on }
+        })
+
+        section("الأذونات")
+        val granted = Settings.canDrawOverlays(this)
+        content.addView(Ui.label(this, if (granted) "إذن العرض فوق التطبيقات: مفعّل" else "إذن العرض فوق التطبيقات: غير مفعّل", 15f,
+            if (granted) Ui.ACCENT else Ui.MUTED))
+        if (!granted) {
+            content.addView(Ui.button(this, "فتح شاشة الإذن") { openOverlayPermission() })
+            content.addView(Ui.label(this, "إن لم تظهر الشاشة على السيارة: adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow", 12f, Ui.MUTED))
+        }
+
+        section("التطبيقات المثبّتة")
+        content.addView(Ui.button(this, "مسح الشريط السفلي") {
+            prefs.dock = emptyList()
+            Toast.makeText(this, "تم المسح", Toast.LENGTH_SHORT).show()
+        })
+        content.addView(Ui.label(this, "اضغط مطولاً على أي تطبيق في الشاشة الرئيسية لتثبيته في الشريط السفلي.", 12f, Ui.MUTED))
+    }
+
+    private fun section(title: String) {
+        content.addView(Ui.label(this, title, 18f, Ui.ACCENT).apply {
+            setPadding(0, Ui.dp(context, 20), 0, Ui.dp(context, 6))
+        })
+    }
+
+    private fun move(order: List<String>, index: Int, delta: Int) {
+        val target = index + delta
+        if (target !in order.indices) return
+        val mutable = order.toMutableList()
+        val item = mutable.removeAt(index)
+        mutable.add(target, item)
+        prefs.barOrder = mutable
+        render()
+    }
+
+    /** A labelled slider. The label text updates while dragging; the value saves on every change. */
+    private fun seek(label: (Int) -> String, min: Int, max: Int, current: Int, onChange: (Int) -> Unit): LinearLayout {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val text: TextView = Ui.label(this, label(current), 15f)
+        val bar = SeekBar(this).apply {
+            this.max = max - min
+            progress = current - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, progress: Int, fromUser: Boolean) {
+                    val v = progress + min
+                    text.text = label(v)
+                    if (fromUser) onChange(v)
+                }
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {}
+            })
+        }
+        box.addView(text)
+        box.addView(bar)
+        return box
+    }
+
+    private fun chooseMapApp() {
+        val apps = AppRepository.load(packageManager, packageName)
+        if (apps.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle("اختر تطبيق الخريطة")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, which ->
+                prefs.mapPackage = apps[which].packageName
+                render()
+            }
+            .show()
+    }
+
+    private fun openOverlayPermission() {
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "الشاشة غير متاحة هنا. استخدم أمر adb المكتوب أدناه.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
