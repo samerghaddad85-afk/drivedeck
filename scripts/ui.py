@@ -91,7 +91,7 @@ def long_press(n):
 def screen_size():
     out = sh("wm size")
     m = re.findall(r"(\d+)x(\d+)", out)
-    return tuple(int(v) for v in m[-1]) if m else (1280, 720)
+    return tuple(int(v) for v in m[-1]) if m else (1280, 800)
 
 
 def scroll_to(text, tries=8):
@@ -314,7 +314,9 @@ def f05_h1():
 
 
 def f05_h2():
-    start_main(clear=False)
+    # No restart here: the panel started in F05-H1 must still be running.
+    if not service_running():
+        return False, "panel was not running before the second tap"
     b = wait_for("لوحة عائمة")
     if not b:
         return False, "button missing"
@@ -346,8 +348,9 @@ def f06_h1():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    sh("wm size 1280x720")
+    sh("wm size 1280x800")
     sh("wm density 160")
+    print("ENV " + sh("wm size").strip().replace("\n", " | ") + " | " + sh("wm density").strip().replace("\n", " | "), flush=True)
     sh("settings put global window_animation_scale 0")
     sh("settings put global transition_animation_scale 0")
     sh("settings put global animator_duration_scale 0")
