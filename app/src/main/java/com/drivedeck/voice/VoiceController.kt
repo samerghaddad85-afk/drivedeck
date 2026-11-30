@@ -17,6 +17,8 @@ class VoiceController(
     private val onListening: (Boolean) -> Unit,
     private val onResult: (String) -> Unit,
     private val onUnavailable: (String) -> Unit,
+    /** Called when the in-app recogniser breaks; the caller opens the system dialog instead. */
+    private val onFallback: () -> Unit = {},
 ) {
     private var recognizer: SpeechRecognizer? = null
 
@@ -36,7 +38,16 @@ class VoiceController(
             }
             override fun onError(error: Int) {
                 onListening(false)
-                onUnavailable("تعذر التعرف على الصوت (رمز $error)")
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        onUnavailable("لم أسمع أمراً واضحاً، حاول مرة ثانية")
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                        onUnavailable("لا يوجد اتصال بالإنترنت للتعرف على الصوت")
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        onUnavailable("إذن المايكروفون غير ممنوح")
+                    // Client side failures (5), busy (8), server (4, 11, 12): try the system dialog.
+                    else -> onFallback()
+                }
             }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
@@ -49,7 +60,15 @@ class VoiceController(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName)
         })
+    }
+
+    /** The system's own dialog. Works on phones and head units that have the Google app. */
+    fun systemDialogIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+        putExtra(RecognizerIntent.EXTRA_PROMPT, "قل الأمر")
     }
 
     fun stop() {

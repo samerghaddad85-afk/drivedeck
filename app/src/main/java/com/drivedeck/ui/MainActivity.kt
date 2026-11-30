@@ -68,6 +68,7 @@ class MainActivity : Activity() {
             onListening = { on -> runOnUiThread { Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" } },
             onResult = { text -> runOnUiThread { runCommand(text) } },
             onUnavailable = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } },
+            onFallback = { runOnUiThread { openSystemVoiceDialog() } },
         )
 
         val root = LinearLayout(this).apply {
@@ -327,6 +328,23 @@ class MainActivity : Activity() {
             return
         }
         voice.start()
+    }
+
+    private fun openSystemVoiceDialog() {
+        try {
+            startActivityForResult(voice.systemDialogIntent(), 8)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "لا يوجد تطبيق للتعرف على الكلام. ثبّت تطبيق Google أو استخدم الأوامر دون إنترنت لاحقاً", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 8 && resultCode == RESULT_OK) {
+            val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) runCommand(text)
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
