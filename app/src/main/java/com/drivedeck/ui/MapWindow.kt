@@ -44,7 +44,20 @@ object MapWindow {
 
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+        requestFreeform(options)
         runCatching { context.startActivity(intent, options.toBundle()) }
             .onFailure { Toast.makeText(context, "تعذر فتح الخريطة", Toast.LENGTH_SHORT).show() }
+    }
+
+    /**
+     * Asks for a freeform window (windowing mode 5). The setter is hidden in the public SDK, so it is
+     * called by reflection; if the system refuses it, the map simply opens the normal way.
+     */
+    private fun requestFreeform(options: ActivityOptions) {
+        runCatching {
+            ActivityOptions::class.java
+                .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                .invoke(options, 5)
+        }
     }
 }

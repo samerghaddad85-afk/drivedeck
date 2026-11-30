@@ -61,6 +61,15 @@ object CommandParser {
 
     private fun any(t: String, vararg words: String) = words.any { t.contains(it) }
 
+    /** Tries each candidate the recogniser returned and keeps the first one we understand. */
+    fun parseBest(candidates: List<String>): Pair<Command, String> {
+        for (c in candidates) {
+            val cmd = parse(c)
+            if (cmd != Command.Unknown) return cmd to c
+        }
+        return Command.Unknown to (candidates.firstOrNull() ?: "")
+    }
+
     fun parse(raw: String): Command {
         val t = normalize(raw)
         if (t.isEmpty()) return Command.Unknown
@@ -68,13 +77,13 @@ object CommandParser {
         if (any(t, "مكيف", "تكييف", "التكييف", "اسي", "ac")) {
             val temp = temperature(t)
             return when {
-                any(t, "اطفي", "اطفئ", "سكر", "اغلق", "وقف", "ايقاف", "اوقف") -> Command.AcPower(false)
-                any(t, "ارفع", "زيد", "زود", "اعلي", "اكثر", "اسخن", "ارفعي") ->
+                any(t, "اطفي", "اطفئ", "طفي", "طفيلي", "سكر", "اغلق", "وقف", "ايقاف", "اوقف", "فصل") -> Command.AcPower(false)
+                any(t, "ارفع", "زيد", "زود", "اعلي", "اكثر", "اسخن", "ارفعي", "دفي", "دفئ") ->
                     if (temp != null && temp in 1..5) Command.AcStep(temp) else Command.AcStep(1)
-                any(t, "خفض", "نزل", "قلل", "انقص", "ابرد", "اقل") ->
+                any(t, "خفض", "نزل", "قلل", "انقص", "نقص", "ابرد", "برد", "اقل", "خفف") ->
                     if (temp != null && temp in 1..5) Command.AcStep(-temp) else Command.AcStep(-1)
                 temp != null && temp in 16..33 -> Command.AcSet(temp)
-                any(t, "شغل", "افتح", "فتح", "ابدا", "اشغل", "تشغيل") -> Command.AcPower(true)
+                any(t, "شغل", "افتح", "فتح", "ابدا", "اشغل", "تشغيل", "وصل", "فعل") -> Command.AcPower(true)
                 else -> Command.Unknown
             }
         }
@@ -86,7 +95,7 @@ object CommandParser {
         if (any(t, "خريط", "ملاحه", "الملاحه", "اتجاهات")) return Command.OpenMap
         if (any(t, "لوحه", "اللوحه")) return Command.TogglePanel
 
-        val m = Regex("^(?:من فضلك )?(?:افتح|فتح|شغل|اشغل|روح الي|خذني الي|اذهب الي)\\s+(?:تطبيق\\s+)?(.+)$").find(t)
+        val m = Regex("^(?:من فضلك |لو سمحت )?(?:افتح|فتح|افتحلي|شغل|شغللي|اشغل|وصلني ع|روح الي|روح ع|خذني الي|اذهب الي)\\s+(?:تطبيق\\s+)?(.+)$").find(t)
         if (m != null) return Command.OpenApp(m.groupValues[1].removePrefix("ال").trim())
         return Command.Unknown
     }

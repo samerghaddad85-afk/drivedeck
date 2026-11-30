@@ -21,4 +21,7 @@ class CommandParserTest {
     @Test fun diacritics() = assertEquals(Command.AcPower(true), p("شَغِّل المُكَيِّف"))
     @Test fun aliasSettings() = assertEquals(true, CommandParser.appTokens("اعدادات").contains("settings"))
     @Test fun aliasWhatsapp() = assertEquals(true, CommandParser.appTokens("واتساب").contains("whatsapp"))
+    @Test fun dialectOff() = assertEquals(Command.AcPower(false), p("طفي المكيف"))
+    @Test fun dialectCooler() = assertEquals(Command.AcStep(-1), p("برد المكيف شوي"))
+    @Test fun nBest() = assertEquals(Command.AcPower(true), CommandParser.parseBest(listOf("شغل المقيف", "شغل المكيف")).first)
 }

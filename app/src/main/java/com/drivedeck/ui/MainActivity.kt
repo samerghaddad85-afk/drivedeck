@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         voice = VoiceController(
             this,
             onListening = { on -> runOnUiThread { Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" } },
-            onResult = { text -> runOnUiThread { runCommand(text) } },
+            onResult = { list -> runOnUiThread { runCommand(list) } },
             onUnavailable = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } },
             onFallback = { runOnUiThread { openSystemVoiceDialog() } },
         )
@@ -285,6 +285,7 @@ class MainActivity : Activity() {
         val play = Ui.button(this, "⏯") { nowPlaying.playPause(); refreshMedia() }
         val next = Ui.button(this, "⏭") { nowPlaying.next(); refreshMedia() }
         micButton = Ui.button(this, "🎤 أمر صوتي") { startVoice() }
+        micButton.setOnLongClickListener { askTypedCommand(); true }
         mediaCard.addView(micButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, 0, Ui.dp(this@MainActivity, 16), 0) })
         mediaCard.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -294,11 +295,13 @@ class MainActivity : Activity() {
         }
         mediaRefresh = {
             val t = nowPlaying.current()
+            val heardRecently = lastHeard.isNotEmpty() && System.currentTimeMillis() - lastHeardAt < 12000
             when {
                 t != null -> { title.text = t.title; artist.text = t.artist; Ui.setOn(play, t.playing) }
                 nowPlaying.hasAccess() -> { title.text = "لا توجد موسيقى قيد التشغيل"; artist.text = "" }
                 else -> { title.text = "اضغط هنا لتفعيل عرض الأغنية الحالية"; artist.text = "يلزم السماح بالوصول إلى الإشعارات" }
             }
+            if (heardRecently) artist.text = "سمعت: $lastHeard"
         }
         refreshMedia()
     }
@@ -330,6 +333,17 @@ class MainActivity : Activity() {
         voice.start()
     }
 
+    /** Long press on the mic: type the command instead of speaking it. */
+    private fun askTypedCommand() {
+        val input = android.widget.EditText(this).apply { hint = "مثال: شغل المكيف"; setSingleLine() }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("اكتب الأمر")
+            .setView(input)
+            .setPositiveButton("نفّذ") { _, _ -> runCommand(listOf(input.text.toString())) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun openSystemVoiceDialog() {
         try {
             startActivityForResult(voice.systemDialogIntent(), 8)
@@ -342,8 +356,8 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 8 && resultCode == RESULT_OK) {
-            val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!text.isNullOrBlank()) runCommand(text)
+            val list = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS).orEmpty()
+            if (list.isNotEmpty()) runCommand(list)
         }
     }
 
@@ -352,7 +366,7 @@ class MainActivity : Activity() {
         // Test hook for debug builds only: adb shell am start -n ... --es voice_text "ارفع المكيف"
         val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         val text = intent?.getStringExtra("voice_text")
-        if (debuggable && text != null) runCommand(text)
+        if (debuggable && text != null) runCommand(listOf(text))
     }
 
     override fun onDestroy() {
@@ -360,8 +374,13 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun runCommand(text: String) {
-        val cmd = CommandParser.parse(text)
+    private var lastHeard = ""
+    private var lastHeardAt = 0L
+
+    private fun runCommand(candidates: List<String>) {
+        val (cmd, text) = CommandParser.parseBest(candidates)
+        lastHeard = text
+        lastHeardAt = System.currentTimeMillis()
         val msg: String = when (cmd) {
             is Command.AcPower -> { report(climate.setPower(cmd.on)); if (cmd.on) "تشغيل المكيف" else "إطفاء المكيف" }
             is Command.AcSet -> {
@@ -383,10 +402,11 @@ class MainActivity : Activity() {
                 }
                 if (target != null) { launch(target.packageName); "فتح ${target.label}" } else "لم أجد تطبيق ${cmd.name}"
             }
-            Command.Unknown -> "لم أفهم: $text"
+            Command.Unknown -> "سمعت: \"$text\" ولم أفهم الأمر"
         }
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         refreshers.forEach { it() }
+        refreshMedia()
     }
 
     // ---- Dock -------------------------------------------------------------------------

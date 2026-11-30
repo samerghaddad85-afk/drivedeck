@@ -400,6 +400,29 @@ def f08_n1():
     return (find("لوحة عائمة") != [], "unknown phrase ignored, app alive")
 
 
+# ---- F09 map window: report what the system did with the window request -------------
+
+def f09_h1():
+    start_main()
+    sh("settings put global enable_freeform_support 1")
+    sh("settings put global force_resizable_activities 1")
+    sh(f"run-as {PKG} sh -c 'true'")
+    # Use the Calendar app as a stand-in map app.
+    pkg = "com.android.calendar"
+    sh(f"am broadcast -a none")  # no-op, keeps ordering simple
+    p = prefs()
+    sh(f"am start -n {MAIN}")
+    time.sleep(2)
+    b = wait_for("الخريطة")
+    if not b:
+        return False, "map button missing"
+    tap(b)
+    time.sleep(3)
+    out = sh("dumpsys activity activities | grep -E 'mWindowingMode|windowingMode' | head -5")
+    focus = sh("dumpsys window | grep mCurrentFocus")
+    return True, f"INFO only. focus={focus.strip()[:90]} modes={out.strip()[:200]}"
+
+
 # ---- F06 stability ---------------------------------------------------------------
 
 def f06_h1():
@@ -443,6 +466,7 @@ def main():
     case("F08-H2", f08_h2)
     case("F08-H3", f08_h3)
     case("F08-N1", f08_n1)
+    case("F09-H1", f09_h1)
     case("F06-H1", f06_h1)
 
     passed = sum(1 for _, ok in results if ok)
