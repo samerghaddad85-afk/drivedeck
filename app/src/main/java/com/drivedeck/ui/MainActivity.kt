@@ -357,8 +357,12 @@ class MainActivity : Activity() {
             Command.MediaPrevious -> { nowPlaying.previous(); "الأغنية السابقة" }
             Command.MediaPlayPause -> { nowPlaying.playPause(); "تشغيل أو إيقاف الموسيقى" }
             is Command.OpenApp -> {
-                val target = apps.firstOrNull { CommandParser.normalize(it.label).contains(cmd.name) }
-                    ?: apps.firstOrNull { cmd.name.contains(CommandParser.normalize(it.label)) }
+                val tokens = CommandParser.appTokens(cmd.name).map { it.lowercase() }
+                val target = apps.firstOrNull { a ->
+                    val label = CommandParser.normalize(a.label)
+                    val pkg = a.packageName.lowercase()
+                    tokens.any { t -> label.contains(t) || pkg.contains(t) } || cmd.name.contains(label)
+                }
                 if (target != null) { launch(target.packageName); "فتح ${target.label}" } else "لم أجد تطبيق ${cmd.name}"
             }
             Command.Unknown -> "لم أفهم: $text"

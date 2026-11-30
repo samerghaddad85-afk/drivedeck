@@ -38,6 +38,27 @@ object CommandParser {
         return if (found) sum else null
     }
 
+    /** Arabic names people say for apps whose label on the screen is English. */
+    private val aliases = mapOf(
+        "اعدادات" to listOf("settings"), "ضبط" to listOf("settings"),
+        "ساعه" to listOf("clock"), "كاميرا" to listOf("camera"), "هاتف" to listOf("phone", "dialer"),
+        "اتصال" to listOf("phone", "dialer"), "رسائل" to listOf("messag", "sms"),
+        "جهات الاتصال" to listOf("contacts"), "تقويم" to listOf("calendar"), "معرض" to listOf("gallery", "photos"),
+        "صور" to listOf("gallery", "photos"), "ملفات" to listOf("files", "filemanager"), "بريد" to listOf("email", "gmail"),
+        "بحث" to listOf("search"), "واتساب" to listOf("whatsapp"), "وتساب" to listOf("whatsapp"),
+        "يوتيوب" to listOf("youtube"), "فيسبوك" to listOf("facebook"), "تلغرام" to listOf("telegram"),
+        "تيليجرام" to listOf("telegram"), "سبوتيفاي" to listOf("spotify"), "انغامي" to listOf("anghami"),
+        "كروم" to listOf("chrome"), "متصفح" to listOf("browser", "chrome"), "خرائط جوجل" to listOf("maps"),
+        "جوجل ماب" to listOf("maps"), "ويز" to listOf("waze"), "حاسبه" to listOf("calculator"),
+    )
+
+    /** English words to look for in an app label or package for a spoken Arabic name. */
+    fun appTokens(name: String): List<String> {
+        val n = name.removePrefix("ال")
+        val hit = aliases.entries.filter { n.contains(it.key) || it.key.contains(n) && n.length > 2 }
+        return hit.flatMap { it.value } + n
+    }
+
     private fun any(t: String, vararg words: String) = words.any { t.contains(it) }
 
     fun parse(raw: String): Command {
