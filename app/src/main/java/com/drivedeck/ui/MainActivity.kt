@@ -31,6 +31,7 @@ import com.drivedeck.media.NowPlaying
 import com.drivedeck.service.OverlayService
 import com.drivedeck.voice.Command
 import com.drivedeck.voice.CommandParser
+import com.drivedeck.voice.OfflineVoice
 import com.drivedeck.voice.VoiceController
 
 class MainActivity : Activity() {
@@ -43,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var mediaCard: LinearLayout
     private lateinit var nowPlaying: NowPlaying
     private lateinit var voice: VoiceController
+    private lateinit var offline: OfflineVoice
     private lateinit var micButton: Button
 
     private var apps: List<AppEntry> = emptyList()
@@ -63,12 +65,13 @@ class MainActivity : Activity() {
         prefs = DeckPrefs(this)
         climate = ClimateProvider.get(this)
         nowPlaying = NowPlaying(this)
+        offline = OfflineVoice(this)
         voice = VoiceController(
             this,
             onListening = { on -> runOnUiThread { Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" } },
             onResult = { list -> runOnUiThread { runCommand(list) } },
             onUnavailable = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } },
-            onFallback = { runOnUiThread { openSystemVoiceDialog() } },
+            onFallback = { runOnUiThread { fallbackVoice() } },
         )
 
         val root = LinearLayout(this).apply {
@@ -344,11 +347,24 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** Online recognition is missing or failed: use the offline model if installed, else the system dialog. */
+    private fun fallbackVoice() {
+        if (offline.isReady()) {
+            offline.listen(
+                onListening = { on -> Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" },
+                onResult = { runCommand(it) },
+                onError = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+            )
+        } else {
+            openSystemVoiceDialog()
+        }
+    }
+
     private fun openSystemVoiceDialog() {
         try {
             startActivityForResult(voice.systemDialogIntent(), 8)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "لا يوجد تطبيق للتعرف على الكلام. ثبّت تطبيق Google أو استخدم الأوامر دون إنترنت لاحقاً", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "لا يوجد محرك للتعرف على الكلام. نزّل النموذج العربي من الإعدادات ثم قسم الصوت", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -371,6 +387,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         voice.stop()
+        offline.stop()
         super.onDestroy()
     }
 

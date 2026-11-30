@@ -25,7 +25,7 @@ class VoiceController(
     fun isSupported(): Boolean = SpeechRecognizer.isRecognitionAvailable(activity)
 
     fun start() {
-        if (!isSupported()) { onUnavailable("لا يوجد محرك تعرف على الكلام في هذه الشاشة"); return }
+        if (!isSupported()) { onFallback(); return }
         stop()
         val r = SpeechRecognizer.createSpeechRecognizer(activity)
         recognizer = r

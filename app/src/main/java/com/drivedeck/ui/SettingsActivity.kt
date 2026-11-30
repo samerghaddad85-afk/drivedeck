@@ -95,6 +95,37 @@ class SettingsActivity : Activity() {
             content.addView(Ui.label(this, "إن لم تظهر الشاشة على السيارة: adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow", 12f, Ui.MUTED))
         }
 
+        section("الصوت دون إنترنت")
+        val status = Ui.label(this, "", 14f, Ui.MUTED)
+        val action = Ui.button(this, "") {}
+        content.addView(status)
+        content.addView(action)
+        content.addView(Ui.label(this, "يعمل عندما لا يتوفر الإنترنت أو محرك Google. يُنزَّل مرة واحدة (${com.drivedeck.voice.ModelDownloader.SIZE_MB} ميغابايت) ويحتاج مساحة حرة نحو 1.5 غيغابايت.", 12f, Ui.MUTED))
+        val tick = object : Runnable {
+            override fun run() {
+                val d = com.drivedeck.voice.ModelDownloader
+                when {
+                    d.phase == com.drivedeck.voice.ModelDownloader.Phase.DOWNLOADING -> {
+                        status.text = "جارٍ التنزيل: ${d.percent}٪ (اترك الشاشة متصلة بالإنترنت)"
+                        action.text = "التنزيل جارٍ"
+                        action.setOnClickListener {}
+                    }
+                    d.isInstalled(this@SettingsActivity) -> {
+                        status.text = "النموذج العربي: مثبّت"
+                        action.text = "حذف النموذج"
+                        action.setOnClickListener { d.delete(this@SettingsActivity) }
+                    }
+                    else -> {
+                        status.text = if (d.phase == com.drivedeck.voice.ModelDownloader.Phase.FAILED) "فشل التنزيل: ${d.error}" else "النموذج العربي: غير مثبّت"
+                        action.text = "تنزيل النموذج (${d.SIZE_MB} ميغابايت)"
+                        action.setOnClickListener { d.start(this@SettingsActivity) }
+                    }
+                }
+                content.postDelayed(this, 700)
+            }
+        }
+        content.post(tick)
+
         section("التشخيص")
         content.addView(Ui.button(this, "تشخيص الشاشة") { startActivity(Intent(this, DiagnosticsActivity::class.java)) })
         content.addView(Ui.label(this, "يعرض معلومات الشاشة وتطبيقات المكيف والصوت لتساعد في ربط المكيف الحقيقي.", 12f, Ui.MUTED))

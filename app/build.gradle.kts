@@ -14,6 +14,8 @@ android {
         targetSdk = 33
         versionCode = 2
         versionName = "0.2.0"
+        // Vosk ships native code. The car is ARM64; x86_64 is only for the test emulator.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     // Test builds are signed with a fixed, public key so that every build can be installed over
@@ -57,8 +59,10 @@ android {
     }
 }
 
-// No runtime dependencies on purpose: the UI uses plain framework views, so the APK stays
-// small and easy to sideload. JUnit is only used for the unit tests of the voice parser.
+// The UI uses plain framework views on purpose. The only runtime dependency is Vosk (Apache 2.0)
+// for offline Arabic recognition. JUnit is only used for the unit tests of the voice parser.
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")
 }
