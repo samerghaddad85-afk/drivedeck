@@ -1,0 +1,63 @@
+name: Release
+
+# Push a tag such as v0.3.0 to publish an APK on the Releases page.
+# If the repository has the secrets below, the APK is signed with your private key.
+# Without them it is signed with the public test key and marked as a test build.
+#   DRIVEDECK_KEYSTORE_BASE64, DRIVEDECK_STORE_PASSWORD, DRIVEDECK_KEY_ALIAS, DRIVEDECK_KEY_PASSWORD
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses and install platform
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+
+      - name: Build APK
+        env:
+          KEYSTORE_B64: ${{ secrets.DRIVEDECK_KEYSTORE_BASE64 }}
+          DRIVEDECK_STORE_PASSWORD: ${{ secrets.DRIVEDECK_STORE_PASSWORD }}
+          DRIVEDECK_KEY_ALIAS: ${{ secrets.DRIVEDECK_KEY_ALIAS }}
+          DRIVEDECK_KEY_PASSWORD: ${{ secrets.DRIVEDECK_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export DRIVEDECK_KEYSTORE="$RUNNER_TEMP/release.jks"
+            gradle :app:assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk DriveDeck-${GITHUB_REF_NAME}.apk
+          else
+            gradle :app:assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk DriveDeck-${GITHUB_REF_NAME}-test.apk
+          fi
+          sha256sum DriveDeck-*.apk | tee SHA256.txt
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            DriveDeck-*.apk
+            SHA256.txt
+          generate_release_notes: true
