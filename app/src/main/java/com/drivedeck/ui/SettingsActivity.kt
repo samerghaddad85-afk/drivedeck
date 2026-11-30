@@ -95,6 +95,10 @@ class SettingsActivity : Activity() {
             content.addView(Ui.label(this, "إن لم تظهر الشاشة على السيارة: adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow", 12f, Ui.MUTED))
         }
 
+        section("التشخيص")
+        content.addView(Ui.button(this, "تشخيص الشاشة") { startActivity(Intent(this, DiagnosticsActivity::class.java)) })
+        content.addView(Ui.label(this, "يعرض معلومات الشاشة وتطبيقات المكيف والصوت لتساعد في ربط المكيف الحقيقي.", 12f, Ui.MUTED))
+
         section("التطبيقات المثبّتة")
         content.addView(Ui.button(this, "مسح الشريط السفلي") {
             prefs.dock = emptyList()

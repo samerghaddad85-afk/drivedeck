@@ -423,6 +423,23 @@ def f09_h1():
     return True, f"INFO only. focus={focus.strip()[:90]} modes={out.strip()[:200]}"
 
 
+# ---- F10 diagnostics screen --------------------------------------------------------
+
+def f10_h1():
+    start_main()
+    g = wait_for("⚙")
+    if not g:
+        return False, "gear missing"
+    tap(g)
+    wait_for("الواجهة", 8)
+    b = scroll_to("تشخيص الشاشة")
+    if not b:
+        return False, "diagnostics button not found"
+    tap(b)
+    ok = wait_for("الجهاز", 8) is not None
+    return ok, "diagnostics opened" if ok else "diagnostics did not open"
+
+
 # ---- F06 stability ---------------------------------------------------------------
 
 def f06_h1():
@@ -467,6 +484,7 @@ def main():
     case("F08-H3", f08_h3)
     case("F08-N1", f08_n1)
     case("F09-H1", f09_h1)
+    case("F10-H1", f10_h1)
     case("F06-H1", f06_h1)
 
     passed = sum(1 for _, ok in results if ok)
