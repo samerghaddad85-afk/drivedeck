@@ -36,5 +36,8 @@ android {
     }
 }
 
-// No third-party dependencies on purpose: the BYD AC API is reached by reflection,
-// and the UI uses plain framework views, so the APK stays small and easy to sideload.
+// No runtime dependencies on purpose: the UI uses plain framework views, so the APK stays
+// small and easy to sideload. JUnit is only used for the unit tests of the voice parser.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

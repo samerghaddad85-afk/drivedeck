@@ -29,6 +29,9 @@ import com.drivedeck.data.BarItem
 import com.drivedeck.data.DeckPrefs
 import com.drivedeck.media.NowPlaying
 import com.drivedeck.service.OverlayService
+import com.drivedeck.voice.Command
+import com.drivedeck.voice.CommandParser
+import com.drivedeck.voice.VoiceController
 
 class MainActivity : Activity() {
 
@@ -39,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var dock: LinearLayout
     private lateinit var mediaCard: LinearLayout
     private lateinit var nowPlaying: NowPlaying
+    private lateinit var voice: VoiceController
+    private lateinit var micButton: Button
 
     private var apps: List<AppEntry> = emptyList()
     private val iconCache = HashMap<String, Drawable>()
@@ -58,6 +63,12 @@ class MainActivity : Activity() {
         prefs = DeckPrefs(this)
         climate = ClimateProvider.get(this)
         nowPlaying = NowPlaying(this)
+        voice = VoiceController(
+            this,
+            onListening = { on -> runOnUiThread { Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" } },
+            onResult = { text -> runOnUiThread { runCommand(text) } },
+            onUnavailable = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } },
+        )
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -272,6 +283,9 @@ class MainActivity : Activity() {
         val prev = Ui.button(this, "⏮") { nowPlaying.previous(); refreshMedia() }
         val play = Ui.button(this, "⏯") { nowPlaying.playPause(); refreshMedia() }
         val next = Ui.button(this, "⏭") { nowPlaying.next(); refreshMedia() }
+        micButton = Ui.button(this, "🎤 أمر صوتي") { startVoice() }
+        mediaCard.addView(micButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(0, 0, Ui.dp(this@MainActivity, 16), 0) })
         mediaCard.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         for (b in listOf(prev, play, next)) {
             mediaCard.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -302,6 +316,55 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             // Hidden on some head units. The adb command above still works.
         }
+    }
+
+    // ---- Voice ------------------------------------------------------------------------
+
+    private fun startVoice() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+            Toast.makeText(this, "اسمح بالمايكروفون ثم اضغط مرة ثانية. عبر ADB: adb shell pm grant $packageName android.permission.RECORD_AUDIO", Toast.LENGTH_LONG).show()
+            return
+        }
+        voice.start()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        // Test hook for debug builds only: adb shell am start -n ... --es voice_text "ارفع المكيف"
+        val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val text = intent?.getStringExtra("voice_text")
+        if (debuggable && text != null) runCommand(text)
+    }
+
+    override fun onDestroy() {
+        voice.stop()
+        super.onDestroy()
+    }
+
+    private fun runCommand(text: String) {
+        val cmd = CommandParser.parse(text)
+        val msg: String = when (cmd) {
+            is Command.AcPower -> { report(climate.setPower(cmd.on)); if (cmd.on) "تشغيل المكيف" else "إطفاء المكيف" }
+            is Command.AcSet -> {
+                report(climate.setTemperature(Zone.DRIVER, cmd.tempC.coerceIn(ClimateController.MIN_TEMP_C, ClimateController.MAX_TEMP_C)))
+                "المكيف على ${cmd.tempC}°"
+            }
+            is Command.AcStep -> { stepDriver(cmd.delta); "المكيف ${climate.getState().driverTempC}°" }
+            Command.OpenMap -> { MapWindow.launch(this, prefs); "فتح الخريطة" }
+            Command.TogglePanel -> { toggleOverlay(); "اللوحة العائمة" }
+            Command.MediaNext -> { nowPlaying.next(); "الأغنية التالية" }
+            Command.MediaPrevious -> { nowPlaying.previous(); "الأغنية السابقة" }
+            Command.MediaPlayPause -> { nowPlaying.playPause(); "تشغيل أو إيقاف الموسيقى" }
+            is Command.OpenApp -> {
+                val target = apps.firstOrNull { CommandParser.normalize(it.label).contains(cmd.name) }
+                    ?: apps.firstOrNull { cmd.name.contains(CommandParser.normalize(it.label)) }
+                if (target != null) { launch(target.packageName); "فتح ${target.label}" } else "لم أجد تطبيق ${cmd.name}"
+            }
+            Command.Unknown -> "لم أفهم: $text"
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        refreshers.forEach { it() }
     }
 
     // ---- Dock -------------------------------------------------------------------------

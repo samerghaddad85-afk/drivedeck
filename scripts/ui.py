@@ -364,6 +364,42 @@ def f07_h3():
     return (find("لوحة عائمة") != [], "app alive after tapping play")
 
 
+# ---- F08 voice commands via the debug hook ---------------------------------------
+
+def say(text):
+    sh(f"am start -n {MAIN} --es voice_text '{text}'")
+    time.sleep(2)
+
+
+def f08_h1():
+    start_main()
+    say("ارفع المكيف")
+    t = temp_nodes()
+    return ("23°" in t, f"temps after voice up: {t}")
+
+
+def f08_h2():
+    say("خلي المكيف على 19")
+    t = temp_nodes()
+    return ("19°" in t, f"temps after voice set: {t}")
+
+
+def f08_h3():
+    say("افتح الاعدادات")
+    time.sleep(1)
+    focus = sh("dumpsys window | grep mCurrentFocus")
+    ok = "com.android.settings" in focus
+    sh(f"am start -n {MAIN}")
+    time.sleep(2)
+    return ok, f"focus={focus.strip()[:100]}"
+
+
+def f08_n1():
+    start_main()
+    say("كيف حالك")
+    return (find("لوحة عائمة") != [], "unknown phrase ignored, app alive")
+
+
 # ---- F06 stability ---------------------------------------------------------------
 
 def f06_h1():
@@ -403,6 +439,10 @@ def main():
     case("F07-H1", f07_h1)
     case("F07-H2", f07_h2)
     case("F07-H3", f07_h3)
+    case("F08-H1", f08_h1)
+    case("F08-H2", f08_h2)
+    case("F08-H3", f08_h3)
+    case("F08-N1", f08_n1)
     case("F06-H1", f06_h1)
 
     passed = sum(1 for _, ok in results if ok)
