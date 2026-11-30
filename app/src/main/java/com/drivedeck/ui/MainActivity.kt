@@ -27,6 +27,7 @@ import com.drivedeck.data.AppEntry
 import com.drivedeck.data.AppRepository
 import com.drivedeck.data.BarItem
 import com.drivedeck.data.DeckPrefs
+import com.drivedeck.media.NowPlaying
 import com.drivedeck.service.OverlayService
 
 class MainActivity : Activity() {
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var topBar: LinearLayout
     private lateinit var grid: GridView
     private lateinit var dock: LinearLayout
+    private lateinit var mediaCard: LinearLayout
+    private lateinit var nowPlaying: NowPlaying
 
     private var apps: List<AppEntry> = emptyList()
     private val iconCache = HashMap<String, Drawable>()
@@ -45,6 +48,7 @@ class MainActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             refreshers.forEach { it() }
+            refreshMedia()
             handler.postDelayed(this, 2000)
         }
     }
@@ -53,16 +57,23 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = DeckPrefs(this)
         climate = ClimateProvider.get(this)
+        nowPlaying = NowPlaying(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.BG)
+            background = Ui.backdrop()
         }
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(Ui.dp(context, 16), Ui.dp(context, 8), Ui.dp(context, 16), Ui.dp(context, 8))
-            setBackgroundColor(Ui.SURFACE)
+            background = Ui.card(context)
+        }
+        mediaCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(context, 20), Ui.dp(context, 10), Ui.dp(context, 20), Ui.dp(context, 10))
+            background = Ui.card(context)
         }
         grid = GridView(this).apply {
             horizontalSpacing = Ui.dp(context, 8)
@@ -75,12 +86,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(Ui.dp(context, 16), Ui.dp(context, 8), Ui.dp(context, 16), Ui.dp(context, 8))
-            setBackgroundColor(Ui.SURFACE)
+            background = Ui.card(context)
         }
 
+        val gap = Ui.dp(this, 12)
+        root.setPadding(gap, gap, gap, gap)
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(mediaCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(dock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(dock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         setContentView(root)
 
         grid.setOnItemClickListener { _, _, position, _ -> launch(apps[position].packageName) }
@@ -98,6 +112,7 @@ class MainActivity : Activity() {
         // Settings may have changed while we were away.
         grid.numColumns = prefs.columns
         buildBar()
+        buildMedia()
         reloadApps()
         buildDock()
         handler.post(ticker)
@@ -154,7 +169,7 @@ class MainActivity : Activity() {
 
     private fun barParams(): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(Ui.dp(this@MainActivity, 6), 0, Ui.dp(this@MainActivity, 6), 0) }
+            .apply { setMargins(Ui.dp(this@MainActivity, 8), 0, Ui.dp(this@MainActivity, 8), 0) }
 
     private fun addClock() {
         val clock = TextClock(this).apply {
@@ -193,10 +208,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             minWidth = Ui.dp(context, 64)
         }
-        group.addView(power)
-        group.addView(Ui.button(this, "−") { stepDriver(-1) })
+        val m = Ui.dp(this, 6)
+        val spaced = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(m, 0, m, 0) } }
+        group.addView(power, spaced())
+        group.addView(Ui.button(this, "−") { stepDriver(-1) }, spaced())
         group.addView(temp)
-        group.addView(Ui.button(this, "+") { stepDriver(+1) })
+        group.addView(Ui.button(this, "+") { stepDriver(+1) }, spaced())
         topBar.addView(group, barParams())
         refreshers += {
             val s = climate.getState()
@@ -234,6 +251,57 @@ class MainActivity : Activity() {
         }
         val service = Intent(this, OverlayService::class.java)
         if (OverlayService.running) stopService(service) else startForegroundService(service)
+    }
+
+    // ---- Media card -------------------------------------------------------------------
+
+    private fun buildMedia() {
+        mediaCard.removeAllViews()
+        val title = Ui.label(this, "", 20f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val artist = Ui.label(this, "", 14f, Ui.MUTED).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(title)
+            addView(artist)
+            setOnClickListener {
+                val pkg = nowPlaying.current()?.packageName
+                if (pkg != null) launch(pkg)
+                else if (!nowPlaying.hasAccess()) openListenerSettings()
+            }
+        }
+        val prev = Ui.button(this, "⏮") { nowPlaying.previous(); refreshMedia() }
+        val play = Ui.button(this, "⏯") { nowPlaying.playPause(); refreshMedia() }
+        val next = Ui.button(this, "⏭") { nowPlaying.next(); refreshMedia() }
+        mediaCard.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        for (b in listOf(prev, play, next)) {
+            mediaCard.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { setMargins(Ui.dp(this@MainActivity, 6), 0, Ui.dp(this@MainActivity, 6), 0) })
+        }
+        mediaRefresh = {
+            val t = nowPlaying.current()
+            when {
+                t != null -> { title.text = t.title; artist.text = t.artist; Ui.setOn(play, t.playing) }
+                nowPlaying.hasAccess() -> { title.text = "لا توجد موسيقى قيد التشغيل"; artist.text = "" }
+                else -> { title.text = "اضغط هنا لتفعيل عرض الأغنية الحالية"; artist.text = "يلزم السماح بالوصول إلى الإشعارات" }
+            }
+        }
+        refreshMedia()
+    }
+
+    private var mediaRefresh: () -> Unit = {}
+    private fun refreshMedia() = mediaRefresh()
+
+    private fun openListenerSettings() {
+        Toast.makeText(
+            this,
+            "عبر ADB: adb shell cmd notification allow_listener $packageName/com.drivedeck.media.MusicListener",
+            Toast.LENGTH_LONG,
+        ).show()
+        try {
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        } catch (e: ActivityNotFoundException) {
+            // Hidden on some head units. The adb command above still works.
+        }
     }
 
     // ---- Dock -------------------------------------------------------------------------
@@ -276,7 +344,8 @@ class MainActivity : Activity() {
             val cell = (convertView as? LinearLayout) ?: LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8))
+                setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 10))
+                background = Ui.card(context)
                 val iconSize = Ui.dp(context, 64)
                 addView(ImageView(context), LinearLayout.LayoutParams(iconSize, iconSize))
                 addView(Ui.label(context, "", 13f).apply {

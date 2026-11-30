@@ -124,7 +124,7 @@ class OverlayService : Service() {
         val d = { v: Int -> Ui.dp(this, v) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.rounded(0xFF141920.toInt(), d(16).toFloat())
+            background = Ui.card(this@OverlayService, 0xFF141920.toInt())
             setPadding(d(12), d(8), d(12), d(12))
         }
 
@@ -226,8 +226,12 @@ class OverlayService : Service() {
                         touchY = e.rawY
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        params.x = startX + (e.rawX - touchX).toInt()
-                        params.y = startY + (e.rawY - touchY).toInt()
+                        val dm = resources.displayMetrics
+                        val view = panel
+                        val maxX = (dm.widthPixels - (view?.width ?: 0)).coerceAtLeast(0)
+                        val maxY = (dm.heightPixels - (view?.height ?: 0)).coerceAtLeast(0)
+                        params.x = (startX + (e.rawX - touchX).toInt()).coerceIn(0, maxX)
+                        params.y = (startY + (e.rawY - touchY).toInt()).coerceIn(0, maxY)
                         panel?.let { wm.updateViewLayout(it, params) }
                     }
                 }

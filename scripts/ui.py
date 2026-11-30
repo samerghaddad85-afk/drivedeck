@@ -338,6 +338,32 @@ def f05_n1():
     return ok, "no service without permission" if ok else "service started without permission"
 
 
+# ---- F07 media card --------------------------------------------------------------
+
+def f07_h1():
+    start_main()
+    n = wait_for("اضغط هنا لتفعيل عرض الأغنية الحالية", 8)
+    return (n is not None, "hint shown without notification access" if n else "media hint missing")
+
+
+def f07_h2():
+    sh(f"cmd notification allow_listener {PKG}/{PKG}.media.MusicListener")
+    sh(f"am force-stop {PKG}")
+    sh(f"am start -n {MAIN}")
+    time.sleep(3)
+    n = wait_for("لا توجد موسيقى قيد التشغيل", 8)
+    return (n is not None, "idle text shown with access" if n else "idle text missing")
+
+
+def f07_h3():
+    b = find("⏯")
+    if not b:
+        return False, "play button missing"
+    tap(b[0])
+    time.sleep(1)
+    return (find("لوحة عائمة") != [], "app alive after tapping play")
+
+
 # ---- F06 stability ---------------------------------------------------------------
 
 def f06_h1():
@@ -374,6 +400,9 @@ def main():
     case("F05-H1", f05_h1)
     case("F05-H2", f05_h2)
     case("F05-N1", f05_n1)
+    case("F07-H1", f07_h1)
+    case("F07-H2", f07_h2)
+    case("F07-H3", f07_h3)
     case("F06-H1", f06_h1)
 
     passed = sum(1 for _, ok in results if ok)

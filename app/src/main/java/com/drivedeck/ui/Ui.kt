@@ -8,8 +8,11 @@ import android.widget.TextView
 
 /** Small view helpers so the screens can be built in code without layout files. */
 object Ui {
-    const val BG = 0xFF0E1116.toInt()
-    const val SURFACE = 0xFF1A1F27.toInt()
+    const val BG = 0xFF0B0F14.toInt()
+    const val BG_TOP = 0xFF111B27.toInt()
+    const val BG_BOTTOM = 0xFF07090D.toInt()
+    const val SURFACE = 0xFF18202B.toInt()
+    const val STROKE = 0xFF2A3544.toInt()
     const val SURFACE_ON = 0xFF24506A.toInt()
     /** Buttons must stand out from both the top bar and the floating panel. */
     const val BUTTON = 0xFF2F3846.toInt()
@@ -26,23 +29,32 @@ object Ui {
             cornerRadius = radiusPx
         }
 
+    /** Soft vertical gradient used as the screen background. */
+    fun backdrop(): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(BG_TOP, BG_BOTTOM))
+
+    /** A card: rounded, slightly lighter than the background, thin outline. */
+    fun card(ctx: Context, color: Int = SURFACE): GradientDrawable =
+        rounded(color, dp(ctx, 18).toFloat()).apply { setStroke(dp(ctx, 1), STROKE) }
+
     fun button(ctx: Context, label: String, onClick: () -> Unit): Button =
         Button(ctx).apply {
             text = label
             setTextColor(TEXT)
             isAllCaps = false
-            textSize = 16f
-            background = rounded(BUTTON, dp(ctx, 12).toFloat())
-            minWidth = dp(ctx, 52)
-            minimumWidth = dp(ctx, 52)
-            minHeight = dp(ctx, 52)
-            minimumHeight = dp(ctx, 52)
+            textSize = 17f
+            background = rounded(BUTTON, dp(ctx, 14).toFloat())
+            setPadding(dp(ctx, 18), dp(ctx, 8), dp(ctx, 18), dp(ctx, 8))
+            minWidth = dp(ctx, 56)
+            minimumWidth = dp(ctx, 56)
+            minHeight = dp(ctx, 56)
+            minimumHeight = dp(ctx, 56)
             setOnClickListener { onClick() }
         }
 
     /** Paints a button as switched on or off. */
     fun setOn(button: Button, on: Boolean) {
-        button.background = rounded(if (on) SURFACE_ON else BUTTON, dp(button.context, 12).toFloat())
+        button.background = rounded(if (on) SURFACE_ON else BUTTON, dp(button.context, 14).toFloat())
     }
 
     fun label(ctx: Context, s: String, sp: Float = 16f, color: Int = TEXT): TextView =

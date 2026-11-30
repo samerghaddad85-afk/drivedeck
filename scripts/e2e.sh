@@ -8,7 +8,7 @@ python3 scripts/ui.py 2>&1 | tee artifacts/results.txt
 status=${PIPESTATUS[0]}
 
 # Print a few screenshots into the log as base64, so they can be read without downloading artifacts.
-for f in F01-H1 F04-H1 F05-H1; do
+for f in F01-H1 F07-H2 F04-H1; do
   img="artifacts/$f.png"
   [ -f "$img" ] || continue
   if command -v convert >/dev/null 2>&1; then convert "$img" -resize 50% "artifacts/$f-small.png" && img="artifacts/$f-small.png"; fi
