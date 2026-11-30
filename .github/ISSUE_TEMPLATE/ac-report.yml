@@ -1,0 +1,15 @@
+name: تقرير المكيف / AC finding
+description: وجدت طريقة مشروعة للتحكم بمكيف سيارتك
+labels: [climate]
+body:
+  - type: input
+    id: car
+    attributes:
+      label: السيارة وإصدار النظام
+    validations: {required: true}
+  - type: textarea
+    id: how
+    attributes:
+      label: ما الذي نجح؟
+      description: شاشة أصلية فتحت من DriveDeck، أو إذن منحته السيارة لتطبيق عادي. لا نقبل تجاوز فحص الأذونات ولا كوداً منسوخاً من تطبيقات أخرى.
+    validations: {required: true}

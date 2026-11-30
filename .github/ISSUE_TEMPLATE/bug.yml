@@ -1,0 +1,30 @@
+name: بلاغ عن خطأ / Bug report
+description: شيء لا يعمل على سيارتك
+labels: [bug]
+body:
+  - type: input
+    id: car
+    attributes:
+      label: السيارة وإصدار النظام
+      placeholder: BYD Destroyer 05 2025، DiLink 3.x، أندرويد 10
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: إصدار DriveDeck
+      placeholder: 0.2.0
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: ماذا حدث؟ وماذا توقعت؟
+    validations: {required: true}
+  - type: textarea
+    id: diag
+    attributes:
+      label: تقرير التشخيص
+      description: الإعدادات ← تشخيص الشاشة ← نسخ التقرير، ثم الصقه هنا.
+  - type: textarea
+    id: heard
+    attributes:
+      label: للأوامر الصوتية، ما يظهر بعد "سمعت:"
