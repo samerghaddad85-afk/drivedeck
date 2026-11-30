@@ -24,6 +24,7 @@ class SettingsActivity : Activity() {
 
     private lateinit var prefs: DeckPrefs
     private lateinit var content: LinearLayout
+    private var tickRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,11 @@ class SettingsActivity : Activity() {
             addView(content, FrameLayout.LayoutParams(maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
         }
         setContentView(scroll)
+    }
+
+    override fun onDestroy() {
+        tickRunnable?.let { content.removeCallbacks(it) }
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -101,29 +107,34 @@ class SettingsActivity : Activity() {
         content.addView(status)
         content.addView(action)
         content.addView(Ui.label(this, "يعمل عندما لا يتوفر الإنترنت أو محرك Google. يُنزَّل مرة واحدة (${com.drivedeck.voice.ModelDownloader.SIZE_MB} ميغابايت) ويحتاج مساحة حرة نحو 1.5 غيغابايت.", 12f, Ui.MUTED))
+        tickRunnable?.let { content.removeCallbacks(it) }
         val tick = object : Runnable {
+            fun set(tv: android.widget.TextView, text: String) { if (tv.text.toString() != text) tv.text = text }
             override fun run() {
                 val d = com.drivedeck.voice.ModelDownloader
+                val installed = d.isInstalled(this@SettingsActivity)
                 when {
                     d.phase == com.drivedeck.voice.ModelDownloader.Phase.DOWNLOADING -> {
-                        status.text = "جارٍ التنزيل: ${d.percent}٪ (اترك الشاشة متصلة بالإنترنت)"
-                        action.text = "التنزيل جارٍ"
+                        set(status, "جارٍ التنزيل: ${d.percent}٪ (اترك الشاشة متصلة بالإنترنت)")
+                        set(action, "التنزيل جارٍ")
                         action.setOnClickListener {}
                     }
-                    d.isInstalled(this@SettingsActivity) -> {
-                        status.text = "النموذج العربي: مثبّت"
-                        action.text = "حذف النموذج"
-                        action.setOnClickListener { d.delete(this@SettingsActivity) }
+                    installed -> {
+                        set(status, "النموذج العربي: مثبّت")
+                        set(action, "حذف النموذج")
+                        action.setOnClickListener { d.delete(this@SettingsActivity); run() }
                     }
                     else -> {
-                        status.text = if (d.phase == com.drivedeck.voice.ModelDownloader.Phase.FAILED) "فشل التنزيل: ${d.error}" else "النموذج العربي: غير مثبّت"
-                        action.text = "تنزيل النموذج (${d.SIZE_MB} ميغابايت)"
-                        action.setOnClickListener { d.start(this@SettingsActivity) }
+                        set(status, if (d.phase == com.drivedeck.voice.ModelDownloader.Phase.FAILED) "فشل التنزيل: ${d.error}" else "النموذج العربي: غير مثبّت")
+                        set(action, "تنزيل النموذج (${d.SIZE_MB} ميغابايت)")
+                        action.setOnClickListener { d.start(this@SettingsActivity); run() }
                     }
                 }
-                content.postDelayed(this, 700)
+                // Only keep polling while a download runs, so the screen stays still otherwise.
+                if (d.phase == com.drivedeck.voice.ModelDownloader.Phase.DOWNLOADING) content.postDelayed(this, 1500)
             }
         }
+        tickRunnable = tick
         content.post(tick)
 
         section("التشخيص")
