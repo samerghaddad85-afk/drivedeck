@@ -12,13 +12,34 @@ android {
         // BYD DiLink 3 (Android 10) sideloading needs minSdk <= 29 and targetSdk <= 33.
         minSdk = 29
         targetSdk = 33
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // Test builds are signed with a fixed, public key so that every build can be installed over
+    // the previous one. Release builds use a private key given through environment variables.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("test-signing.jks")
+            storePassword = "drivedeck"
+            keyAlias = "drivedeck-test"
+            keyPassword = "drivedeck"
+        }
+        val releaseStore = System.getenv("DRIVEDECK_KEYSTORE")
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = System.getenv("DRIVEDECK_STORE_PASSWORD")
+                keyAlias = System.getenv("DRIVEDECK_KEY_ALIAS")
+                keyPassword = System.getenv("DRIVEDECK_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
