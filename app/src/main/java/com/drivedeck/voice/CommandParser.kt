@@ -49,7 +49,7 @@ object CommandParser {
         "يوتيوب" to listOf("youtube"), "فيسبوك" to listOf("facebook"), "تلغرام" to listOf("telegram"),
         "تيليجرام" to listOf("telegram"), "سبوتيفاي" to listOf("spotify"), "انغامي" to listOf("anghami"),
         "كروم" to listOf("chrome"), "متصفح" to listOf("browser", "chrome"), "خرائط جوجل" to listOf("maps"),
-        "جوجل ماب" to listOf("maps"), "ويز" to listOf("waze"), "حاسبه" to listOf("calculator"),
+        "جوجل ماب" to listOf("maps"), "ويز" to listOf("waze"), "ماب مي" to listOf("mapswithme", "maps.me"), "مابس مي" to listOf("mapswithme", "maps.me"), "حاسبه" to listOf("calculator"),
     )
 
     /** English words to look for in an app label or package for a spoken Arabic name. */

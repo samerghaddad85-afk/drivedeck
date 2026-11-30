@@ -15,8 +15,22 @@ import com.drivedeck.data.DeckPrefs
  * the car early.
  */
 object MapWindow {
+    /** Map apps we know, in the order we try them when the user has not picked one. */
+    private val KNOWN = listOf(
+        "com.mapswithme.maps.pro", "com.mapswithme.maps", // MAPS.ME
+        "app.organicmaps", "net.osmand.plus", "net.osmand",
+        "com.google.android.apps.maps", "com.waze", "ru.yandex.yandexmaps",
+    )
+
+    /** The map app to open: the user's choice, otherwise the first known one that is installed. */
+    fun resolvePackage(context: Context, prefs: DeckPrefs): String {
+        if (prefs.mapPackage.isNotBlank()) return prefs.mapPackage
+        val pm = context.packageManager
+        return KNOWN.firstOrNull { pm.getLaunchIntentForPackage(it) != null } ?: ""
+    }
+
     fun launch(context: Context, prefs: DeckPrefs) {
-        val pkg = prefs.mapPackage
+        val pkg = resolvePackage(context, prefs)
         val intent = if (pkg.isBlank()) null else context.packageManager.getLaunchIntentForPackage(pkg)
         if (intent == null) {
             Toast.makeText(context, "اختر تطبيق الخريطة من الإعدادات أولاً", Toast.LENGTH_LONG).show()

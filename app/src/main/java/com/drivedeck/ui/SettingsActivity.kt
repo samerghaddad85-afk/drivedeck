@@ -76,7 +76,7 @@ class SettingsActivity : Activity() {
         content.addView(seek({ "عرض لوحة المكيف: $it٪" }, 20, 60, prefs.panelPercent) { prefs.panelPercent = it })
         content.addView(seek({ "عرض نافذة الخريطة: $it٪" }, 25, 80, prefs.mapPercent) { prefs.mapPercent = it })
 
-        val mapLabel = prefs.mapPackage.ifBlank { "لم يُختر بعد" }
+        val mapLabel = MapWindow.resolvePackage(this, prefs).ifBlank { "لم يُختر بعد" }
         content.addView(Ui.button(this, "تطبيق الخريطة: $mapLabel") { chooseMapApp() })
 
         content.addView(CheckBox(this).apply {
