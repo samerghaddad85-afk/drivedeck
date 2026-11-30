@@ -374,11 +374,20 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun findApp(name: String): AppEntry? {
+        val tokens = CommandParser.appTokens(name).map { it.lowercase() }
+        return apps.firstOrNull { a ->
+            val label = CommandParser.normalize(a.label)
+            val pkg = a.packageName.lowercase()
+            tokens.any { t -> label.contains(t) || pkg.contains(t) } || name.contains(label)
+        }
+    }
+
     private var lastHeard = ""
     private var lastHeardAt = 0L
 
     private fun runCommand(candidates: List<String>) {
-        val (cmd, text) = CommandParser.parseBest(candidates)
+        val (cmd, text) = CommandParser.parseBest(candidates) { findApp(it) != null }
         lastHeard = text
         lastHeardAt = System.currentTimeMillis()
         val msg: String = when (cmd) {
@@ -394,12 +403,7 @@ class MainActivity : Activity() {
             Command.MediaPrevious -> { nowPlaying.previous(); "الأغنية السابقة" }
             Command.MediaPlayPause -> { nowPlaying.playPause(); "تشغيل أو إيقاف الموسيقى" }
             is Command.OpenApp -> {
-                val tokens = CommandParser.appTokens(cmd.name).map { it.lowercase() }
-                val target = apps.firstOrNull { a ->
-                    val label = CommandParser.normalize(a.label)
-                    val pkg = a.packageName.lowercase()
-                    tokens.any { t -> label.contains(t) || pkg.contains(t) } || cmd.name.contains(label)
-                }
+                val target = findApp(cmd.name)
                 if (target != null) { launch(target.packageName); "فتح ${target.label}" } else "لم أجد تطبيق ${cmd.name}"
             }
             Command.Unknown -> "سمعت: \"$text\" ولم أفهم الأمر"

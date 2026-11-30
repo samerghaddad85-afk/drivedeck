@@ -61,11 +61,17 @@ object CommandParser {
 
     private fun any(t: String, vararg words: String) = words.any { t.contains(it) }
 
-    /** Tries each candidate the recogniser returned and keeps the first one we understand. */
-    fun parseBest(candidates: List<String>): Pair<Command, String> {
+    /**
+     * Tries each candidate the recogniser returned and keeps the first one we understand.
+     * [appExists] lets the caller reject "open app X" when X is not installed, so a mis-heard
+     * first guess does not hide a correct second one.
+     */
+    fun parseBest(candidates: List<String>, appExists: (String) -> Boolean = { true }): Pair<Command, String> {
         for (c in candidates) {
             val cmd = parse(c)
-            if (cmd != Command.Unknown) return cmd to c
+            if (cmd == Command.Unknown) continue
+            if (cmd is Command.OpenApp && !appExists(cmd.name)) continue
+            return cmd to c
         }
         return Command.Unknown to (candidates.firstOrNull() ?: "")
     }
