@@ -43,6 +43,9 @@ object MapWindow {
         val bounds = Rect(dm.widthPixels - w - margin, dm.heightPixels - h - margin, dm.widthPixels - margin, dm.heightPixels - margin)
 
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // If the head unit is already in split screen, put the map beside the launcher.
+        // Without split screen this flag does nothing.
+        intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
         val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
         requestFreeform(options)
         runCatching { context.startActivity(intent, options.toBundle()) }
