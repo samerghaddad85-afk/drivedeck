@@ -209,7 +209,20 @@ class MainActivity : Activity() {
         topBar.addView(Ui.button(this, label, onClick), barParams())
     }
 
+    /** True when we cannot control the climate but know which stock screen does. */
+    private fun useStockAc() = climate.isDemo && prefs.acScreen.isNotBlank()
+
+    private fun openStockAc() {
+        val target = android.content.ComponentName.unflattenFromString(prefs.acScreen) ?: return
+        runCatching { startActivity(Intent().setComponent(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, "تعذر فتح شاشة المكيف", Toast.LENGTH_SHORT).show() }
+    }
+
     private fun addAcControls() {
+        if (useStockAc()) {
+            addBarButton("المكيف") { openStockAc() }
+            return
+        }
         val group = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -407,6 +420,12 @@ class MainActivity : Activity() {
         val (cmd, text) = CommandParser.parseBest(candidates) { findApp(it) != null }
         lastHeard = text
         lastHeardAt = System.currentTimeMillis()
+        if (useStockAc() && (cmd is Command.AcPower || cmd is Command.AcSet || cmd is Command.AcStep)) {
+            openStockAc()
+            Toast.makeText(this, "فتحت شاشة المكيف. التحكم بالصوت غير متاح بعد", Toast.LENGTH_LONG).show()
+            refreshMedia()
+            return
+        }
         val msg: String = when (cmd) {
             is Command.AcPower -> { report(climate.setPower(cmd.on)); if (cmd.on) "تشغيل المكيف" else "إطفاء المكيف" }
             is Command.AcSet -> {

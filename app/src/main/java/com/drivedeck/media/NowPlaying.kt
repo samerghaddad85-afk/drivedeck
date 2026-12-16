@@ -27,20 +27,49 @@ class NowPlaying(private val ctx: Context) {
         false
     }
 
-    private fun controller(): MediaController? = try {
-        val all = manager.getActiveSessions(listener)
-        all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: all.firstOrNull()
+    private fun sessions(): List<MediaController> = try {
+        manager.getActiveSessions(listener)
     } catch (e: SecurityException) {
-        null
+        emptyList()
+    }
+
+    /** The playing session first; among equals, one that can name its song. */
+    private fun controller(): MediaController? = sessions().sortedWith(
+        compareByDescending<MediaController> { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            .thenByDescending { titleOf(it.metadata) != null },
+    ).firstOrNull()
+
+    /** Players differ in which metadata field they fill. */
+    private fun titleOf(m: MediaMetadata?): String? {
+        if (m == null) return null
+        return listOf(
+            m.getText(MediaMetadata.METADATA_KEY_TITLE),
+            m.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+            m.description?.title,
+        ).firstOrNull { !it.isNullOrBlank() }?.toString()
     }
 
     fun current(): Track? {
         val c = controller() ?: return null
-        val m = c.metadata ?: return null
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return null
-        val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
-        return Track(title, artist, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName)
+        val m = c.metadata
+        val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
+        val title = titleOf(m)
+        if (title != null) {
+            val artist = m?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
+            return Track(title, artist, playing, c.packageName)
+        }
+        val (noteTitle, noteText) = MusicListener.mediaText(c.packageName)
+            ?: ((if (playing) "تشغيل الآن" else "متوقف مؤقتاً") to "المشغل لا يرسل اسم الأغنية")
+        return Track(noteTitle, noteText, playing, c.packageName)
+    }
+
+    /** One line per media session, for the diagnostics screen. */
+    fun describeSessions(): List<String> = sessions().map { c ->
+        val keys = c.metadata?.keySet()?.joinToString { it.substringAfterLast('.') } ?: "لا يوجد"
+        "${c.packageName} | حالة ${c.playbackState?.state} | عنوان: ${titleOf(c.metadata) ?: "فارغ"} | " +
+            "إشعار: ${MusicListener.mediaText(c.packageName)?.first ?: "فارغ"} | حقول: $keys"
     }
 
     fun playPause() {

@@ -81,6 +81,10 @@ class SettingsActivity : Activity() {
         section("اللوحة العائمة والخريطة")
         content.addView(seek({ "عرض لوحة المكيف: $it٪" }, 20, 60, prefs.panelPercent) { prefs.panelPercent = it })
         content.addView(seek({ "عرض نافذة الخريطة: $it٪" }, 25, 80, prefs.mapPercent) { prefs.mapPercent = it })
+        content.addView(Ui.button(this, "إلغاء شاشة المكيف المعتمدة") {
+            prefs.acScreen = ""
+            android.widget.Toast.makeText(this, "رجعت أزرار المكيف التجريبية", android.widget.Toast.LENGTH_SHORT).show()
+        })
 
         val mapLabel = MapWindow.resolvePackage(this, prefs).ifBlank { "لم يُختر بعد" }
         content.addView(Ui.button(this, "تطبيق الخريطة: $mapLabel") { chooseMapApp() })

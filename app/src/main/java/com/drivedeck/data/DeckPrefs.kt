@@ -86,6 +86,11 @@ class DeckPrefs(context: Context) {
         get() = sp.getString("mapPackage", "") ?: ""
         set(v) = sp.edit().putString("mapPackage", v).apply()
 
+    /** Flattened component of the car's own climate screen, or blank when none was chosen. */
+    var acScreen: String
+        get() = sp.getString("acScreen", "") ?: ""
+        set(v) = sp.edit().putString("acScreen", v).apply()
+
     var autoStartOverlay: Boolean
         get() = sp.getBoolean("autoStartOverlay", false)
         set(v) = sp.edit().putBoolean("autoStartOverlay", v).apply()
