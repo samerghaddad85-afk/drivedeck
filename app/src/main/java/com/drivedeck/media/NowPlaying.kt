@@ -34,13 +34,33 @@ class NowPlaying(private val ctx: Context) {
         null
     }
 
+    /**
+     * The song for the media card. Many head units and players fill only some metadata keys,
+     * so the title falls back through the display fields and finally to the player's app name.
+     * A session with no metadata at all still shows the player, so the card never says "no music"
+     * while something is playing.
+     */
     fun current(): Track? {
         val c = controller() ?: return null
-        val m = c.metadata ?: return null
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return null
-        val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
+        val m = c.metadata
+        val title = m?.text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?: appLabel(c.packageName)
+        val artist = m?.text(
+            MediaMetadata.METADATA_KEY_ARTIST,
+            MediaMetadata.METADATA_KEY_ALBUM_ARTIST,
+            MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,
+        ) ?: ""
         return Track(title, artist, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName)
+    }
+
+    private fun MediaMetadata.text(vararg keys: String): String? =
+        keys.asSequence().mapNotNull { getString(it) }.firstOrNull { it.isNotBlank() }
+
+    private fun appLabel(pkg: String): String = try {
+        val pm = ctx.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) {
+        pkg
     }
 
     fun playPause() {
