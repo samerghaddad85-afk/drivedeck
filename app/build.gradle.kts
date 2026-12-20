@@ -12,8 +12,8 @@ android {
         // BYD DiLink 3 (Android 10) sideloading needs minSdk <= 29 and targetSdk <= 33.
         minSdk = 29
         targetSdk = 33
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         // Vosk ships native code. The car is ARM64; x86_64 is only for the test emulator.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
