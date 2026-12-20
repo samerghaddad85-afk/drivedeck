@@ -19,6 +19,7 @@ import android.widget.Toast
 import com.drivedeck.data.AppRepository
 import com.drivedeck.data.BarItem
 import com.drivedeck.data.DeckPrefs
+import java.io.IOException
 
 class SettingsActivity : Activity() {
 
@@ -78,7 +79,7 @@ class SettingsActivity : Activity() {
             content.addView(row)
         }
 
-        section("اللوحة العائمة والخريطة")
+        section("اللوحة العائمة والخريطة الخارجية")
         content.addView(seek({ "عرض لوحة المكيف: $it٪" }, 20, 60, prefs.panelPercent) { prefs.panelPercent = it })
         content.addView(seek({ "عرض نافذة الخريطة: $it٪" }, 25, 80, prefs.mapPercent) { prefs.mapPercent = it })
         content.addView(Ui.button(this, "إلغاء شاشة المكيف المعتمدة") {
@@ -96,7 +97,7 @@ class SettingsActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.autoStartOverlay = on }
         })
         content.addView(CheckBox(this).apply {
-            text = "فتح نافذة الخريطة تلقائياً عند تشغيل الشاشة الرئيسية"
+            text = "فتح تطبيق الخريطة الخارجي تلقائياً عند تشغيل الشاشة الرئيسية"
             setTextColor(Ui.TEXT)
             isChecked = prefs.autoStartMap
             setOnCheckedChangeListener { _, on -> prefs.autoStartMap = on }
@@ -150,6 +151,9 @@ class SettingsActivity : Activity() {
         section("التشخيص")
         content.addView(Ui.button(this, "تشخيص الشاشة") { startActivity(Intent(this, DiagnosticsActivity::class.java)) })
         content.addView(Ui.label(this, "يعرض معلومات الشاشة وتطبيقات المكيف والصوت لتساعد في ربط المكيف الحقيقي.", 12f, Ui.MUTED))
+
+        section("التراخيص")
+        content.addView(Ui.button(this, "عرض تراخيص المكتبات") { showThirdPartyLicenses() })
 
         section("التطبيقات المثبّتة")
         content.addView(Ui.button(this, "مسح الشريط السفلي") {
@@ -214,6 +218,25 @@ class SettingsActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "الشاشة غير متاحة هنا. استخدم أمر adb المكتوب أدناه.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showThirdPartyLicenses() {
+        try {
+            val text = assets.open("third_party_licenses.txt").bufferedReader().use { it.readText() }
+            val body = TextView(this).apply {
+                this.text = text
+                setTextColor(Ui.TEXT)
+                textSize = 12f
+                setPadding(Ui.dp(this@SettingsActivity, 16), Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 16), Ui.dp(this@SettingsActivity, 12))
+            }
+            AlertDialog.Builder(this)
+                .setTitle("تراخيص المكتبات")
+                .setView(ScrollView(this).apply { addView(body) })
+                .setPositiveButton("إغلاق", null)
+                .show()
+        } catch (_: IOException) {
+            Toast.makeText(this, "تعذّر قراءة ملف التراخيص", Toast.LENGTH_LONG).show()
         }
     }
 }

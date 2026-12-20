@@ -59,9 +59,9 @@ android {
     }
 }
 
-// The UI uses plain framework views on purpose. The only runtime dependency is Vosk (Apache 2.0)
-// for offline Arabic recognition. JUnit is only used for the unit tests of the voice parser.
+// The UI uses framework views; MapLibre renders OpenStreetMap in the launcher.
 dependencies {
+    implementation("org.maplibre.gl:android-sdk:11.0.0")
     implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")

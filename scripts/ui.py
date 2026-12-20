@@ -151,7 +151,7 @@ def f01_h1():
 def f01_h2():
     w, _ = screen_size()
     missing, outside = [], []
-    for label in ["لوحة عائمة", "الخريطة", "⚙"]:
+    for label in ["لوحة عائمة", "خرائط", "وجهة", "موقعي", "⚙"]:
         f = find(label)
         if not f:
             missing.append(label)
@@ -219,6 +219,11 @@ def f02_h2():
 
 def f03_h1():
     start_main()
+    apps = wait_for("التطبيقات", 10)
+    if not apps:
+        return False, "app-grid toggle missing"
+    tap(apps)
+    time.sleep(1)
     n = wait_for("Settings", 10)
     if not n:
         return False, "no Settings app in grid"
@@ -233,6 +238,11 @@ def f03_h1():
 
 def f03_h2():
     start_main()
+    apps = wait_for("التطبيقات", 10)
+    if not apps:
+        return False, "app-grid toggle missing"
+    tap(apps)
+    time.sleep(1)
     n = wait_for("Settings", 10)
     if not n:
         return False, "no Settings app in grid"
@@ -413,7 +423,7 @@ def f09_h1():
     p = prefs()
     sh(f"am start -n {MAIN}")
     time.sleep(2)
-    b = wait_for("الخريطة")
+    b = wait_for("خرائط")
     if not b:
         return False, "map button missing"
     tap(b)

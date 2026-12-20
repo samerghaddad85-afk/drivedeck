@@ -1,9 +1,14 @@
 package com.drivedeck.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -12,6 +17,8 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.GridView
@@ -33,6 +40,9 @@ import com.drivedeck.voice.Command
 import com.drivedeck.voice.CommandParser
 import com.drivedeck.voice.OfflineVoice
 import com.drivedeck.voice.VoiceController
+import org.json.JSONException
+import java.io.IOException
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
@@ -40,7 +50,10 @@ class MainActivity : Activity() {
     private lateinit var climate: ClimateController
     private lateinit var topBar: LinearLayout
     private lateinit var grid: GridView
+    private lateinit var homeContent: FrameLayout
+    private lateinit var mapContent: OsmNavigationView
     private lateinit var dock: LinearLayout
+    private lateinit var contentToggle: Button
     private lateinit var mediaCard: LinearLayout
     private lateinit var nowPlaying: NowPlaying
     private lateinit var voice: VoiceController
@@ -49,10 +62,18 @@ class MainActivity : Activity() {
 
     private var apps: List<AppEntry> = emptyList()
     private val iconCache = HashMap<String, Drawable>()
+    private val routingExecutor = Executors.newSingleThreadExecutor()
+    private val locationManager by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    private var showingMap = true
+    private var currentLocation: Location? = null
+    private var locationListener: LocationListener? = null
+    private var activeRoute: DrivingRoute? = null
+    private var guidanceIndex = 0
+    private var pendingDestinationSearch = false
 
     companion object {
-        /** Resets when the head unit restarts the app process, so the map opens again after a reboot. */
-        private var mapAutoStarted = false
+        private const val LOCATION_REQUEST = 24
+        private const val SHOWING_MAP_KEY = "showingMap"
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -78,6 +99,7 @@ class MainActivity : Activity() {
             onUnavailable = { msg -> runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } },
             onFallback = { runOnUiThread { fallbackVoice() } },
         )
+        showingMap = savedInstanceState?.getBoolean(SHOWING_MAP_KEY, true) ?: true
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -102,6 +124,21 @@ class MainActivity : Activity() {
             clipToPadding = false
             selector = Ui.rounded(0x334FC3F7, Ui.dp(context, 12).toFloat())
         }
+        homeContent = FrameLayout(this)
+        mapContent = OsmNavigationView(
+            this,
+            onSearch = { beginDestinationSearch() },
+            onLocate = { locateVehicle() },
+        )
+        mapContent.onCreate(savedInstanceState)
+        homeContent.addView(grid, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
+        homeContent.addView(mapContent, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -113,9 +150,10 @@ class MainActivity : Activity() {
         root.setPadding(gap, gap, gap, gap)
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(mediaCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
-        root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(homeContent, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(dock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         setContentView(root)
+        applyContentMode()
 
         grid.setOnItemClickListener { _, _, position, _ -> launch(apps[position].packageName) }
         grid.setOnItemLongClickListener { _, _, position, _ ->
@@ -126,30 +164,59 @@ class MainActivity : Activity() {
             true
         }
 
-        // Once per process: returning to the launcher from the map must not reopen it.
-        if (savedInstanceState == null && !mapAutoStarted && prefs.autoStartMap &&
+        if (savedInstanceState == null && prefs.autoStartMap &&
             MapWindow.resolvePackage(this, prefs).isNotBlank()
         ) {
-            mapAutoStarted = true
-            // Give the launcher a moment to draw before the map takes focus.
             handler.postDelayed({ MapWindow.launch(this, prefs) }, 1500)
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        mapContent.onStart()
+    }
+
     override fun onResume() {
         super.onResume()
+        mapContent.onResume()
         // Settings may have changed while we were away.
         grid.numColumns = prefs.columns
         buildBar()
         buildMedia()
         reloadApps()
         buildDock()
+        if (showingMap && hasLocationPermission()) startLocationUpdates()
         handler.post(ticker)
     }
 
     override fun onPause() {
         handler.removeCallbacks(ticker)
+        stopLocationUpdates()
+        mapContent.onPause()
         super.onPause()
+    }
+
+    override fun onStop() {
+        mapContent.onStop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        stopLocationUpdates()
+        routingExecutor.shutdownNow()
+        mapContent.onDestroy()
+        super.onDestroy()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        mapContent.onLowMemory()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(SHOWING_MAP_KEY, showingMap)
+        mapContent.onSaveInstanceState(outState)
+        super.onSaveInstanceState(outState)
     }
 
     // The launcher must stay on screen when Home is pressed.
@@ -164,8 +231,30 @@ class MainActivity : Activity() {
             runOnUiThread {
                 apps = loaded
                 grid.adapter = AppAdapter()
+                buildDock()
             }
         }.start()
+    }
+
+    private fun applyContentMode() {
+        mapContent.visibility = if (showingMap) View.VISIBLE else View.GONE
+        grid.visibility = if (showingMap) View.GONE else View.VISIBLE
+        if (::contentToggle.isInitialized) {
+            contentToggle.text = if (showingMap) "التطبيقات" else "الخريطة"
+        }
+    }
+
+    private fun showMapContent() {
+        showingMap = true
+        applyContentMode()
+        if (hasLocationPermission()) startLocationUpdates()
+    }
+
+    private fun toggleContentMode() {
+        showingMap = !showingMap
+        applyContentMode()
+        if (showingMap && hasLocationPermission()) startLocationUpdates()
+        else stopLocationUpdates()
     }
 
     private fun launch(pkg: String) {
@@ -188,7 +277,7 @@ class MainActivity : Activity() {
                 BarItem.OUTSIDE -> addOutside()
                 BarItem.AC -> addAcControls()
                 BarItem.AC_PANEL -> addBarButton("لوحة عائمة") { toggleOverlay() }
-                BarItem.MAP -> addBarButton("الخريطة") { MapWindow.launch(this, prefs) }
+                BarItem.MAP -> addBarButton("خرائط") { MapWindow.launch(this, prefs) }
                 BarItem.SETTINGS -> addBarButton("⚙") {
                     startActivity(Intent(this, SettingsActivity::class.java))
                 }
@@ -294,6 +383,255 @@ class MainActivity : Activity() {
         val service = Intent(this, OverlayService::class.java)
         if (OverlayService.running) stopService(service) else startForegroundService(service)
     }
+
+    private fun hasLocationPermission(): Boolean =
+        checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun hasFineLocationPermission(): Boolean =
+        checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun beginDestinationSearch() {
+        showMapContent()
+        if (!hasLocationPermission()) {
+            pendingDestinationSearch = true
+            requestPermissions(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+                LOCATION_REQUEST,
+            )
+            return
+        }
+        if (!hasFreshLocation()) {
+            pendingDestinationSearch = true
+            mapContent.showStatus("عم ننتظر إشارة موقع السيارة…")
+            startLocationUpdates()
+            return
+        }
+        showDestinationSearchDialog()
+    }
+
+    private fun locateVehicle() {
+        showMapContent()
+        if (!hasLocationPermission()) {
+            requestPermissions(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+                LOCATION_REQUEST,
+            )
+            return
+        }
+        val location = currentLocation?.takeIf(::isFreshLocation)
+        if (location != null) {
+            mapContent.recenter(location.toGeoPoint(), location.bearingIfAvailable())
+        } else {
+            mapContent.showStatus("عم ننتظر إشارة موقع السيارة…")
+            startLocationUpdates()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != LOCATION_REQUEST) return
+        if (hasLocationPermission()) {
+            startLocationUpdates()
+            if (pendingDestinationSearch && hasFreshLocation()) {
+                pendingDestinationSearch = false
+                showDestinationSearchDialog()
+            }
+        } else {
+            pendingDestinationSearch = false
+            mapContent.showStatus("اسمح بإذن الموقع لتحديد موقع السيارة وبدء التوجيه.")
+        }
+    }
+
+    private fun startLocationUpdates() {
+        if (!hasLocationPermission() || locationListener != null) return
+        val fineLocation = hasFineLocationPermission()
+        val providers = locationManager.getProviders(true).filter { provider ->
+            provider == LocationManager.NETWORK_PROVIDER ||
+                provider == LocationManager.PASSIVE_PROVIDER ||
+                (fineLocation && provider == LocationManager.GPS_PROVIDER)
+        }
+        if (providers.isEmpty()) {
+            mapContent.showStatus("ما في مزوّد موقع مفعّل. شغّل GPS في إعدادات السيارة.")
+            return
+        }
+
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                currentLocation = location
+                val bearing = location.bearingIfAvailable()
+                mapContent.updateLocation(
+                    location.toGeoPoint(),
+                    bearing,
+                    follow = activeRoute != null,
+                )
+                updateRouteGuidance(location)
+                if (pendingDestinationSearch) {
+                    pendingDestinationSearch = false
+                    showDestinationSearchDialog()
+                }
+            }
+        }
+        locationListener = listener
+
+        try {
+            for (provider in providers) {
+                locationManager.getLastKnownLocation(provider)?.let { latest ->
+                    val previous = currentLocation
+                    if (previous == null || latest.time > previous.time) currentLocation = latest
+                }
+                locationManager.requestLocationUpdates(provider, 1_000L, 5f, listener)
+            }
+        } catch (_: SecurityException) {
+            locationListener = null
+            mapContent.showStatus("النظام ما سمح بقراءة موقع السيارة.")
+            return
+        }
+        currentLocation?.takeIf { isFreshLocation(it) }?.let { latest ->
+            mapContent.updateLocation(latest.toGeoPoint(), latest.bearingIfAvailable(), follow = false)
+        }
+    }
+
+    private fun stopLocationUpdates() {
+        val listener = locationListener ?: return
+        try {
+            locationManager.removeUpdates(listener)
+        } catch (_: SecurityException) {
+            mapContent.showStatus("تعذّر إيقاف متابعة الموقع.")
+        } finally {
+            locationListener = null
+        }
+    }
+
+    private fun showDestinationSearchDialog() {
+        val input = EditText(this).apply {
+            hint = "مثال: دمشق، سوريا"
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("ابحث عن وجهة")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("بحث", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val query = input.text.toString().trim()
+                if (query.isBlank()) {
+                    input.error = "اكتب اسم الوجهة"
+                } else {
+                    dialog.dismiss()
+                    searchPlaces(query)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun searchPlaces(query: String) {
+        mapContent.showStatus("عم نبحث عن الوجهة…")
+        routingExecutor.execute {
+            try {
+                val places = OsmRoutingClient.searchPlaces(query)
+                runOnUiThread {
+                    if (places.isEmpty()) {
+                        showNavigationError("ما لقينا هالوجهة. جرّب اسم أوضح.")
+                    } else {
+                        val labels = places.map { it.name }.toTypedArray()
+                        AlertDialog.Builder(this)
+                            .setTitle("اختر الوجهة")
+                            .setItems(labels) { _, index -> requestRoute(places[index]) }
+                            .setNegativeButton("إلغاء", null)
+                            .show()
+                        mapContent.showStatus("")
+                    }
+                }
+            } catch (e: IOException) {
+                runOnUiThread { showNavigationError(e.message ?: "خدمة البحث غير متاحة حالياً.") }
+            } catch (e: JSONException) {
+                runOnUiThread { showNavigationError("تعذّر قراءة نتائج البحث.") }
+            }
+        }
+    }
+
+    private fun requestRoute(place: OsmPlace) {
+        val origin = currentLocation?.takeIf { isFreshLocation(it) }
+        if (origin == null) {
+            pendingDestinationSearch = true
+            mapContent.showStatus("عم ننتظر موقعاً حديثاً من GPS السيارة…")
+            startLocationUpdates()
+            return
+        }
+        mapContent.showStatus("عم نحسب الطريق…")
+        val start = origin.toGeoPoint()
+        routingExecutor.execute {
+            try {
+                val route = OsmRoutingClient.route(start, place.point)
+                runOnUiThread {
+                    activeRoute = route
+                    guidanceIndex = 0
+                    mapContent.showRoute(route)
+                    updateRouteGuidance(currentLocation)
+                }
+            } catch (e: IOException) {
+                runOnUiThread { showNavigationError(e.message ?: "خدمة التوجيه غير متاحة حالياً.") }
+            } catch (e: JSONException) {
+                runOnUiThread { showNavigationError("تعذّر قراءة بيانات الطريق.") }
+            }
+        }
+    }
+
+    private fun showNavigationError(message: String) {
+        activeRoute = null
+        mapContent.showRouteError(message)
+    }
+
+    private fun hasFreshLocation(): Boolean = currentLocation?.let(::isFreshLocation) == true
+
+    private fun isFreshLocation(location: Location): Boolean =
+        System.currentTimeMillis() - location.time in 0..120_000L
+
+    private fun updateRouteGuidance(location: Location?) {
+        val route = activeRoute ?: return
+        val steps = route.steps
+        if (location == null || steps.isEmpty()) return
+
+        while (guidanceIndex < steps.lastIndex) {
+            val next = steps[guidanceIndex + 1].point.toLocation()
+            if (location.distanceTo(next) > 45f) break
+            guidanceIndex++
+        }
+        val step = steps[guidanceIndex]
+        val remaining = if (guidanceIndex < steps.lastIndex) {
+            location.distanceTo(steps[guidanceIndex + 1].point.toLocation())
+        } else {
+            null
+        }
+        mapContent.showGuidance(step.instruction, remaining)
+    }
+
+    private fun Location.toGeoPoint() = GeoPoint(latitude, longitude)
+
+    private fun GeoPoint.toLocation() = Location("route").apply {
+        latitude = this@toLocation.latitude
+        longitude = this@toLocation.longitude
+    }
+
+    private fun Location.bearingIfAvailable(): Float? = if (hasBearing()) bearing else null
 
     // ---- Media card -------------------------------------------------------------------
 
@@ -447,7 +785,7 @@ class MainActivity : Activity() {
                 "المكيف على ${cmd.tempC}°"
             }
             is Command.AcStep -> { stepDriver(cmd.delta); "المكيف ${climate.getState().driverTempC}°" }
-            Command.OpenMap -> { MapWindow.launch(this, prefs); "فتح الخريطة" }
+            Command.OpenMap -> { showMapContent(); "فتح الخريطة" }
             Command.TogglePanel -> { toggleOverlay(); "اللوحة العائمة" }
             Command.MediaNext -> { nowPlaying.next(); "الأغنية التالية" }
             Command.MediaPrevious -> { nowPlaying.previous(); "الأغنية السابقة" }
@@ -469,6 +807,14 @@ class MainActivity : Activity() {
         dock.removeAllViews()
         val size = Ui.dp(this, 56)
         val pm = packageManager
+        contentToggle = Ui.button(this, if (showingMap) "التطبيقات" else "الخريطة") {
+            toggleContentMode()
+        }
+        dock.addView(
+            contentToggle,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { setMargins(0, 0, Ui.dp(this@MainActivity, 8), 0) },
+        )
         for (pkg in prefs.dock) {
             if (pm.getLaunchIntentForPackage(pkg) == null) continue
             val icon = ImageView(this).apply {
@@ -484,7 +830,7 @@ class MainActivity : Activity() {
                 setMargins(Ui.dp(this@MainActivity, 10), 0, Ui.dp(this@MainActivity, 10), 0)
             })
         }
-        dock.visibility = if (dock.childCount == 0) View.GONE else View.VISIBLE
+        dock.visibility = View.VISIBLE
     }
 
     private fun iconFor(pkg: String): Drawable? =
