@@ -89,4 +89,9 @@ class DeckPrefs(context: Context) {
     var autoStartOverlay: Boolean
         get() = sp.getBoolean("autoStartOverlay", false)
         set(v) = sp.edit().putBoolean("autoStartOverlay", v).apply()
+
+    /** Open the chosen map window when the launcher starts. Off by default. */
+    var autoStartMap: Boolean
+        get() = sp.getBoolean("autoStartMap", false)
+        set(v) = sp.edit().putBoolean("autoStartMap", v).apply()
 }

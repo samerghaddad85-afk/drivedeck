@@ -91,6 +91,12 @@ class SettingsActivity : Activity() {
             isChecked = prefs.autoStartOverlay
             setOnCheckedChangeListener { _, on -> prefs.autoStartOverlay = on }
         })
+        content.addView(CheckBox(this).apply {
+            text = "فتح نافذة الخريطة تلقائياً عند تشغيل الشاشة الرئيسية"
+            setTextColor(Ui.TEXT)
+            isChecked = prefs.autoStartMap
+            setOnCheckedChangeListener { _, on -> prefs.autoStartMap = on }
+        })
 
         section("الأذونات")
         val granted = Settings.canDrawOverlays(this)
