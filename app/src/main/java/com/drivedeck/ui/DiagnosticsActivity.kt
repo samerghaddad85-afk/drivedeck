@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import com.drivedeck.data.DeckPrefs
 import com.drivedeck.media.NowPlaying
 
 /**
@@ -78,6 +79,11 @@ class DiagnosticsActivity : Activity() {
             .map { it.serviceInfo.packageName }
         line("خدمات التعرف: ${if (engines.isEmpty()) "لا يوجد" else engines.joinToString()}")
 
+        head("جلسات الموسيقى")
+        val sessions = NowPlaying(this).describeSessions()
+        if (sessions.isEmpty()) line("لا توجد. شغّل أغنية ثم افتح هذه الشاشة.", Ui.MUTED)
+        sessions.forEach { line(it, Ui.TEXT, 13f) }
+
         head("إعدادات النوافذ")
         for (k in listOf("enable_freeform_support", "force_resizable_activities", "enable_non_resizable_multi_window", "development_enable_freeform_windows_support")) {
             line("$k = ${Settings.Global.getString(contentResolver, k) ?: "غير معرّف"}")
@@ -116,7 +122,13 @@ class DiagnosticsActivity : Activity() {
             line("   أنشطة قابلة للفتح: ${exported.size}", Ui.MUTED, 12f)
             for (a in exported.take(if (withButtons) 12 else 3)) {
                 line("   ${a.name.removePrefix(p.packageName)}", Ui.MUTED, 12f)
-                if (withButtons) content.addView(Ui.button(this, "جرّب فتح ${a.name.substringAfterLast('.')}") { tryOpen(a.packageName, a.name) })
+                if (withButtons) {
+                    content.addView(Ui.button(this, "جرّب فتح ${a.name.substringAfterLast('.')}") { tryOpen(a.packageName, a.name) })
+                    content.addView(Ui.button(this, "اعتمدها شاشة للمكيف") {
+                        DeckPrefs(this).acScreen = ComponentName(a.packageName, a.name).flattenToString()
+                        Toast.makeText(this, "زر المكيف سيفتح هذه الشاشة", Toast.LENGTH_SHORT).show()
+                    })
+                }
             }
         }
     }
