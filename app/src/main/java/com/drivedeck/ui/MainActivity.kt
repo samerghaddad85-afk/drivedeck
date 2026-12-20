@@ -50,6 +50,11 @@ class MainActivity : Activity() {
     private var apps: List<AppEntry> = emptyList()
     private val iconCache = HashMap<String, Drawable>()
 
+    companion object {
+        /** Resets when the head unit restarts the app process, so the map opens again after a reboot. */
+        private var mapAutoStarted = false
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val refreshers = mutableListOf<() -> Unit>()
     private val ticker = object : Runnable {
@@ -119,6 +124,15 @@ class MainActivity : Activity() {
             Toast.makeText(this, if (pinned) "تم تثبيت ${entry.label}" else "أُزيل ${entry.label} من الشريط", Toast.LENGTH_SHORT).show()
             buildDock()
             true
+        }
+
+        // Once per process: returning to the launcher from the map must not reopen it.
+        if (savedInstanceState == null && !mapAutoStarted && prefs.autoStartMap &&
+            MapWindow.resolvePackage(this, prefs).isNotBlank()
+        ) {
+            mapAutoStarted = true
+            // Give the launcher a moment to draw before the map takes focus.
+            handler.postDelayed({ MapWindow.launch(this, prefs) }, 1500)
         }
     }
 
