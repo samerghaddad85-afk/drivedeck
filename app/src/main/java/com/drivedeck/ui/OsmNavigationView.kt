@@ -87,6 +87,10 @@ class OsmNavigationView(
         mapView.addOnDidFailLoadingMapListener {
             showStatus("تعذّر تحميل الخريطة. تحقق من اتصال الإنترنت.")
         }
+    }
+
+    fun onCreate(savedInstanceState: Bundle?) {
+        mapView.onCreate(savedInstanceState)
         mapView.getMapAsync { readyMap ->
             map = readyMap
             readyMap.setStyle(Style.Builder().fromJson(OSM_STYLE)) { style ->
@@ -129,7 +133,6 @@ class OsmNavigationView(
         }
     }
 
-    fun onCreate(savedInstanceState: Bundle?) = mapView.onCreate(savedInstanceState)
     fun onSaveInstanceState(outState: Bundle) = mapView.onSaveInstanceState(outState)
     fun onStart() = mapView.onStart()
     fun onResume() = mapView.onResume()
