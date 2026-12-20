@@ -201,13 +201,6 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    override fun onDestroy() {
-        stopLocationUpdates()
-        routingExecutor.shutdownNow()
-        mapContent.onDestroy()
-        super.onDestroy()
-    }
-
     override fun onLowMemory() {
         super.onLowMemory()
         mapContent.onLowMemory()
@@ -751,6 +744,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopLocationUpdates()
+        routingExecutor.shutdownNow()
+        mapContent.onDestroy()
         voice.stop()
         offline.stop()
         super.onDestroy()
