@@ -66,7 +66,7 @@ class OsmNavigationView(
             addView(routeInfo)
             addView(guidance)
             addView(
-                Ui.label(context, "© OpenStreetMap contributors", 11f, Ui.MUTED),
+                Ui.label(context, "© OpenStreetMap contributors · © CARTO", 11f, Ui.MUTED),
             )
         }
         addView(
@@ -238,7 +238,7 @@ class OsmNavigationView(
         private const val EMPTY_FEATURE =
             """{"type":"FeatureCollection","features":[]}"""
         private const val LOADING_MESSAGE = "جارٍ تحميل خريطة OpenStreetMap…"
-        private const val OSM_STYLE =
-            """{"version":8,"sources":{"osm":{"type":"raster","tiles":["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],"tileSize":256,"attribution":"© OpenStreetMap contributors"}},"layers":[{"id":"osm-raster","type":"raster","source":"osm","minzoom":0,"maxzoom":19}]}"""
+        internal const val OSM_STYLE =
+            """{"version":8,"sources":{"osm":{"type":"raster","tiles":["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],"tileSize":256,"attribution":"© OpenStreetMap contributors © CARTO"}},"layers":[{"id":"osm-raster","type":"raster","source":"osm","minzoom":0,"maxzoom":19}]}"""
     }
 }

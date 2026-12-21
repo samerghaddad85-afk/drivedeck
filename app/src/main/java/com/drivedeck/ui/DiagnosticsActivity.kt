@@ -1,6 +1,7 @@
 package com.drivedeck.ui
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -32,6 +33,7 @@ class DiagnosticsActivity : Activity() {
 
     private val interesting = Regex("byd|climate|hvac|aircon|\\bair\\b|\\.ac\\b|vehicle|voice|speech|assist|split|multiwindow|car|auto", RegexOption.IGNORE_CASE)
     private val acLike = Regex("climate|hvac|aircon|\\bair\\b|\\.ac\\b|\\.ac\\.|aircond", RegexOption.IGNORE_CASE)
+    private val climateComponent = Regex("climate|hvac|air.?con|vehicle|car.?property|car.?setting|byd.?auto.?ac", RegexOption.IGNORE_CASE)
 
     private lateinit var content: LinearLayout
     private val report = StringBuilder()
@@ -73,6 +75,13 @@ class DiagnosticsActivity : Activity() {
         head("الأذونات والخدمات")
         line("العرض فوق التطبيقات: ${yes(Settings.canDrawOverlays(this))}")
         line("المايكروفون: ${yes(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)}")
+        for (permission in listOf(
+            "android.permission.BYDAUTO_AC_GET",
+            "android.permission.BYDAUTO_AC_SET",
+            "android.permission.BYDAUTO_AC_COMMON",
+        )) {
+            line("صلاحية السيارة $permission: ${yes(checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED)}")
+        }
         line("قراءة الأغنية الحالية: ${yes(NowPlaying(this).hasAccess())}")
         line("محرك التعرف على الكلام: ${yes(SpeechRecognizer.isRecognitionAvailable(this))}")
         val engines = packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
@@ -94,7 +103,11 @@ class DiagnosticsActivity : Activity() {
 
         val pm = packageManager
         val all = try {
-            pm.getInstalledPackages(PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES)
+            pm.getInstalledPackages(
+                PackageManager.GET_ACTIVITIES or
+                    PackageManager.GET_SERVICES or
+                    PackageManager.GET_PROVIDERS,
+            )
         } catch (e: Exception) {
             pm.getInstalledPackages(0)
         }
@@ -110,6 +123,69 @@ class DiagnosticsActivity : Activity() {
 
         head("تطبيقات ذات صلة بالسيارة والصوت (${matches.size})")
         matches.filterNot { it in ac }.forEach { appBlock(it, withButtons = false) }
+
+        head("خدمات النظام المحتملة للمكيّف")
+        line("هذا فحص للواجهات المعلنة فقط؛ لا يرسل أوامر للمكيّف ولا يتجاوز صلاحيات BYD.", Ui.MUTED, 12f)
+        val services = matches.flatMap { app ->
+            app.services.orEmpty()
+                .filter { climateComponent.containsMatchIn(it.name) }
+                .map { service -> Triple(app, service, service.name) }
+        }.distinctBy { "${it.first.packageName}/${it.third}" }.take(30)
+        if (services.isEmpty()) {
+            line("لم يُعثر على خدمة معلنة باسم واضح للمكيّف أو خصائص السيارة.", Ui.MUTED)
+        } else {
+            services.forEach { (app, service, name) ->
+                val system = if (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) "نظام" else "مستخدم"
+                line(
+                    "${app.packageName}/${name.removePrefix(app.packageName)} | " +
+                        "مصدّرة: ${yes(service.exported)} | إذن الربط: ${service.permission ?: "لا يوجد"} | $system",
+                    Ui.TEXT,
+                    12f,
+                )
+            }
+        }
+
+        head("مزوّدو إعدادات السيارة المحتملون")
+        val providers = matches.flatMap { app ->
+            app.providers.orEmpty()
+                .filter { climateComponent.containsMatchIn(it.name) || climateComponent.containsMatchIn(it.authority.orEmpty()) }
+                .map { provider -> Triple(app, provider, provider.name) }
+        }.distinctBy { "${it.first.packageName}/${it.third}" }.take(30)
+        if (providers.isEmpty()) {
+            line("لم يُعثر على مزوّد إعدادات معلن باسم واضح للمكيّف أو السيارة.", Ui.MUTED)
+        } else {
+            providers.forEach { (app, provider, name) ->
+                line(
+                    "${app.packageName}/${name.removePrefix(app.packageName)} | " +
+                        "المعرّف: ${provider.authority} | مصدّر: ${yes(provider.exported)} | " +
+                        "قراءة: ${provider.readPermission ?: "لا يوجد"} | كتابة: ${provider.writePermission ?: "لا يوجد"}",
+                    Ui.TEXT,
+                    12f,
+                )
+            }
+        }
+
+        head("ويدجت المكيّف أو السيارة")
+        val widgets = AppWidgetManager.getInstance(this).installedProviders.filter { widget ->
+            val label = widget.loadLabel(pm)?.toString().orEmpty()
+            val providerName = "${widget.provider.packageName}/${widget.provider.className}"
+            climateComponent.containsMatchIn(label) ||
+                climateComponent.containsMatchIn(providerName) ||
+                interesting.containsMatchIn(widget.provider.packageName)
+        }
+        if (widgets.isEmpty()) {
+            line("لم تظهر ويدجت Android معلنة للمكيّف. قد تكون أزرار شريط BYD جزءاً داخلياً من واجهتها.", Ui.MUTED)
+        } else {
+            widgets.take(20).forEach { widget ->
+                val label = widget.loadLabel(pm)?.toString().orEmpty().ifBlank { "بدون اسم" }
+                line(
+                    "$label | ${widget.provider.packageName}/${widget.provider.className} | " +
+                        "${widget.minWidth}×${widget.minHeight} dp",
+                    Ui.TEXT,
+                    12f,
+                )
+            }
+        }
     }
 
     private fun appBlock(p: PackageInfo, withButtons: Boolean) {

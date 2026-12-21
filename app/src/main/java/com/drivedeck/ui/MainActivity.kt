@@ -73,6 +73,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val LOCATION_REQUEST = 24
+        private const val AUDIO_PERMISSION_REQUEST = 7
         private const val SHOWING_MAP_KEY = "showingMap"
     }
 
@@ -437,6 +438,16 @@ class MainActivity : Activity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                startVoice()
+            } else {
+                Toast.makeText(this, "إذن المايكروفون غير مفعّل.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode != LOCATION_REQUEST) return
         if (hasLocationPermission()) {
             startLocationUpdates()
@@ -687,11 +698,32 @@ class MainActivity : Activity() {
 
     private fun startVoice() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
-            Toast.makeText(this, "اسمح بالمايكروفون ثم اضغط مرة ثانية. عبر ADB: adb shell pm grant $packageName android.permission.RECORD_AUDIO", Toast.LENGTH_LONG).show()
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
+            return
+        }
+        if (offline.isReady()) {
+            listenOfflineVoice()
             return
         }
         voice.start()
+    }
+
+    private fun listenOfflineVoice() {
+        micButton.isEnabled = false
+        micButton.text = "جارٍ تجهيز الصوت…"
+        offline.listen(
+            onListening = { on ->
+                micButton.isEnabled = true
+                Ui.setOn(micButton, on)
+                micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي"
+            },
+            onResult = { runCommand(it) },
+            onError = {
+                micButton.isEnabled = true
+                micButton.text = "🎤 أمر صوتي"
+                Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+            },
+        )
     }
 
     /** Long press on the mic: type the command instead of speaking it. */
@@ -708,11 +740,7 @@ class MainActivity : Activity() {
     /** Online recognition is missing or failed: use the offline model if installed, else the system dialog. */
     private fun fallbackVoice() {
         if (offline.isReady()) {
-            offline.listen(
-                onListening = { on -> Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" },
-                onResult = { runCommand(it) },
-                onError = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
-            )
+            listenOfflineVoice()
         } else {
             openSystemVoiceDialog()
         }
@@ -775,12 +803,18 @@ class MainActivity : Activity() {
             return
         }
         val msg: String = when (cmd) {
-            is Command.AcPower -> { report(climate.setPower(cmd.on)); if (cmd.on) "تشغيل المكيف" else "إطفاء المكيف" }
+            is Command.AcPower -> {
+                report(climate.setPower(cmd.on))
+                climateCommandFeedback(if (cmd.on) "تشغيل المكيف" else "إطفاء المكيف")
+            }
             is Command.AcSet -> {
                 report(climate.setTemperature(Zone.DRIVER, cmd.tempC.coerceIn(ClimateController.MIN_TEMP_C, ClimateController.MAX_TEMP_C)))
-                "المكيف على ${cmd.tempC}°"
+                climateCommandFeedback("المكيف على ${cmd.tempC}°")
             }
-            is Command.AcStep -> { stepDriver(cmd.delta); "المكيف ${climate.getState().driverTempC}°" }
+            is Command.AcStep -> {
+                stepDriver(cmd.delta)
+                climateCommandFeedback("المكيف ${climate.getState().driverTempC}°")
+            }
             Command.OpenMap -> { showMapContent(); "فتح الخريطة" }
             Command.TogglePanel -> { toggleOverlay(); "اللوحة العائمة" }
             Command.MediaNext -> { nowPlaying.next(); "الأغنية التالية" }
@@ -796,6 +830,9 @@ class MainActivity : Activity() {
         refreshers.forEach { it() }
         refreshMedia()
     }
+
+    private fun climateCommandFeedback(successMessage: String): String =
+        if (climate.isDemo) "تجريبي فقط؛ المكيّف الحقيقي لم يتغير" else successMessage
 
     // ---- Dock -------------------------------------------------------------------------
 

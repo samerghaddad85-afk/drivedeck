@@ -9,15 +9,16 @@ Free, open source launcher for BYD DiLink 3 head units (Android 10). English sum
 نسخة 0.4.0 تجريبية. تعمل الواجهة والأوامر الصوتية واللوحة العائمة وبطاقة الموسيقى في المحاكي. ما لم يُختبر على سيارة بعد:
 
 - التحكم الحقيقي بالمكيف. ما زال تجريبياً (يغيّر الرقم على الشاشة فقط، ويكتب "(تجريبي)").
-- خريطة OpenStreetMap والبحث والتوجيه على السيارة. تحتاج اتصال إنترنت وإذن الموقع، وقد لا تتوفر خدمات الخرائط العامة أو تغطيتها في كل منطقة.
+- البحث والتوجيه على السيارة يحتاجان اتصال إنترنت وإذن الموقع، وقد لا تتوفر الخدمات العامة في كل منطقة.
 - التعرف على الصوت على السيارة نفسها.
 
 ## المزايا
 
 - شاشة رئيسية بشبكة تطبيقات، وشريط سفلي للتطبيقات المثبّتة (اضغط مطولاً لتثبيت تطبيق أو إزالته).
-- خريطة OpenStreetMap مدمجة في مساحة الشاشة الرئيسية، مع زر في الشريط السفلي للتبديل إلى شبكة التطبيقات.
-- البحث عن وجهة ورسم مسار القيادة وتعليمات انعطاف مرئية عبر خدمات OpenStreetMap العامة. البحث يرسل نص الوجهة، والتوجيه يرسل إحداثيات موقع السيارة إلى خدمة عامة؛ لا يوجد توجيه دون اتصال بعد.
-- تُعرض نسبة OpenStreetMap على الخريطة، ورخصة MapLibre المضمّنة متاحة من الإعدادات ← التراخيص.
+- خريطة ليلية داكنة ببيانات OpenStreetMap، مدمجة في مساحة الشاشة الرئيسية، مع زر في الشريط السفلي للتبديل إلى شبكة التطبيقات.
+- البحث عن وجهة ورسم مسار القيادة وتعليمات انعطاف مرئية عبر خدمات OpenStreetMap العامة. البحث يرسل نص الوجهة، والتوجيه يرسل إحداثيات موقع السيارة إلى خدمة عامة؛ البحث والتوجيه دون اتصال غير متاحين.
+- تُعرض نسبة OpenStreetMap وCARTO على الخريطة، ورخصة MapLibre المضمّنة متاحة من الإعدادات ← التراخيص.
+- دعم تنزيل مناطق الخريطة قيد الإعداد، لكنه متوقف حالياً حتى نتأكد من سماح مزوّد البلاطات بالتنزيل دون اتصال؛ البحث والتوجيه يحتاجان الإنترنت.
 - شريط علوي ترتّب عناصره وتخفيها من الإعدادات.
 - لوحة مكيف عائمة تظهر فوق أي تطبيق. تُسحب وتكبّر وتصغّر.
 - بطاقة الموسيقى: عنوان الأغنية الحالية من أي مشغل، وأزرار التالي والسابق والإيقاف.
@@ -26,9 +27,10 @@ Free, open source launcher for BYD DiLink 3 head units (Android 10). English sum
   - "افتح الخريطة"، "الأغنية التالية"، "افتح واتساب" وأسماء التطبيقات الشائعة.
   - تفهم بعض كلمات اللهجة الشامية، وتجرّب عدة احتمالات يعيدها محرك التعرف.
   - اضغط مطولاً على زر المايك لتكتب الأمر بدل أن تقوله.
-- التعرف على الصوت: عبر محرك الشاشة أو Google إن وُجد، وإلا بنموذج Vosk العربي دون إنترنت (يُنزَّل مرة واحدة من الإعدادات).
+- التعرف على الصوت: إذا نُزّل نموذج Vosk العربي، يستخدمه زر المايك مباشرة دون إنترنت؛ وإلا يستخدم محرك الشاشة أو Google إن وُجد.
 - شاشة "تشخيص الشاشة" في الإعدادات تجمع معلومات الجهاز وتطبيقات المكيف الأصلية لتساعد في ربط المكيف الحقيقي.
-- شاشة المكيف الأصلية: من "تشخيص الشاشة" جرّب فتح شاشات المكيف الموجودة واضغط "اعتمدها شاشة للمكيف". بعدها يفتح زر المكيف وأمر "شغل المكيف" الصوتي تلك الشاشة بدل الأرقام التجريبية. (يمكنك إلغاء الاعتماد من الإعدادات.)
+- يضيف تقرير التشخيص الآن حالة أذونات BYD والخدمات ومزوّدي الإعدادات والودجت المعلنة؛ وجودها لا يعني أنها مفتوحة للتطبيقات العادية.
+- شاشة المكيف الأصلية: إذا ظهرت شاشة مكيف قابلة للفتح في "تشخيص الشاشة"، يمكن اعتمادها ليفتحها زر المكيف وأمر "شغل المكيف". إن لم تظهر خدمة أو شاشة مصدّرة، يبقى التحكم الحقيقي غير متاح إلى أن تتوفر واجهة رسمية من السيارة.
 - يمكن أيضاً فتح تطبيق خرائط خارجي في نافذة منفصلة إذا كان نظام السيارة يدعم النوافذ الحرة.
 - عنوان الأغنية: يُقرأ من بيانات المشغل، وإن لم يرسلها المشغل يُقرأ من إشعار الوسائط. تشخيص الشاشة يعرض جلسات الوسائط الحالية.
 - تتصل بالإنترنت لتحميل بلاطات الخريطة والبحث وحساب المسار، أو لتنزيل نموذج الصوت عند طلبك.
@@ -57,7 +59,8 @@ adb shell am start -n com.drivedeck/com.drivedeck.ui.MainActivity
 ## إذا لم تعمل الأوامر الصوتية
 
 - يظهر في بطاقة الموسيقى سطر "سمعت: ..." بعد كل أمر. أرسله لنا في بلاغ على GitHub لنضبط المحلل على ما يُسمع فعلاً.
-- إن لم يتوفر محرك صوت: الإعدادات ← الصوت دون إنترنت ← تنزيل النموذج (318 ميغابايت، ويحتاج 1.5 غيغابايت مساحة حرة).
+- إذا كان النموذج مثبّتاً، اضغط زر المايك مرة قصيرة؛ الضغط المطوّل يفتح الإدخال الكتابي. يلزم إذن المايكروفون.
+- الإعدادات ← الصوت دون إنترنت ← تنزيل النموذج (318 ميغابايت، ويحتاج 1.5 غيغابايت مساحة حرة).
 
 ## البناء من المصدر
 
@@ -89,4 +92,4 @@ Apache License 2.0. انظر `LICENSE`. يستعمل المشروع مكتبة V
 
 ## English summary
 
-DriveDeck is a free launcher for BYD DiLink 3 (Android 10): an embedded OpenStreetMap view with online destination search and visual driving directions, an app grid, floating AC panel, now-playing card, and Arabic voice commands (with an offline Vosk fallback). Map tiles, place searches, and route requests need internet; search text and vehicle coordinates are sent to public OpenStreetMap services. Offline maps are not included yet. AC control is still a simulator until a lawful way to reach the car's climate is found. Install with `adb install -r app-debug.apk` and the permission commands above. Contributions are welcome: do not submit code copied from commercial apps or BYD system apps, and do not bypass permission checks. Apache 2.0.
+DriveDeck is a free launcher for BYD DiLink 3 (Android 10): an embedded dark OpenStreetMap view with online destination search and visual driving directions, an app grid, floating AC panel, now-playing card, and Arabic voice commands (the downloaded Vosk model is used directly offline). Offline map downloads are not enabled until the tile provider's offline-use terms are confirmed; place search and route requests need internet. Search text and vehicle coordinates are sent to public OpenStreetMap/CARTO services. AC control is still a simulator until a lawful way to reach the car's climate is found. Install with `adb install -r app-debug.apk` and the permission commands above. Contributions are welcome: do not submit code copied from commercial apps or BYD system apps, and do not bypass permission checks. Apache 2.0.

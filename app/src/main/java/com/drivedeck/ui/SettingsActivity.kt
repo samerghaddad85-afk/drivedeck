@@ -25,6 +25,7 @@ class SettingsActivity : Activity() {
 
     private lateinit var prefs: DeckPrefs
     private lateinit var content: LinearLayout
+    private var offlineMapStatus: TextView? = null
     private var tickRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +46,8 @@ class SettingsActivity : Activity() {
 
     override fun onDestroy() {
         tickRunnable?.let { content.removeCallbacks(it) }
+        OfflineMaps.clearListener()
+        offlineMapStatus = null
         super.onDestroy()
     }
 
@@ -112,12 +115,33 @@ class SettingsActivity : Activity() {
             content.addView(Ui.label(this, "إن لم تظهر الشاشة على السيارة: adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow", 12f, Ui.MUTED))
         }
 
+        section("خرائط دون إنترنت")
+        content.addView(
+            Ui.label(
+                this,
+                if (OfflineMaps.DOWNLOADS_ENABLED) {
+                    "نزّل بلاطات المنطقة لتظهر الخريطة بدون إنترنت. البحث وحساب المسار يحتاجان اتصالاً. المناطق مستطيلات تقريبية، والتنزيل محدود للحفاظ على المساحة."
+                } else {
+                    "تنزيل الخرائط متوقف مؤقتاً إلى أن نتأكد من سماح مزوّد البلاطات بالتنزيل دون اتصال. البحث والتوجيه يحتاجان الإنترنت."
+                },
+                12f,
+                Ui.MUTED,
+            ),
+        )
+        offlineMapStatus = Ui.label(this, "الخرائط المحفوظة: جارٍ الفحص…", 14f, Ui.TEXT)
+        content.addView(offlineMapStatus)
+        content.addView(Ui.button(this, "تنزيل منطقة") { chooseOfflineMapArea() }.apply {
+            isEnabled = OfflineMaps.DOWNLOADS_ENABLED
+        })
+        content.addView(Ui.button(this, "إدارة الخرائط المحفوظة") { manageOfflineMaps() })
+        refreshOfflineMaps()
+
         section("الصوت دون إنترنت")
         val status = Ui.label(this, "", 14f, Ui.MUTED)
         val action = Ui.button(this, "") {}
         content.addView(status)
         content.addView(action)
-        content.addView(Ui.label(this, "يعمل عندما لا يتوفر الإنترنت أو محرك Google. يُنزَّل مرة واحدة (${com.drivedeck.voice.ModelDownloader.SIZE_MB} ميغابايت) ويحتاج مساحة حرة نحو 1.5 غيغابايت.", 12f, Ui.MUTED))
+        content.addView(Ui.label(this, "بعد تنزيل النموذج، زر المايك يستخدمه مباشرة دون إنترنت. يُنزَّل مرة واحدة (${com.drivedeck.voice.ModelDownloader.SIZE_MB} ميغابايت) ويحتاج مساحة حرة نحو 1.5 غيغابايت.", 12f, Ui.MUTED))
         tickRunnable?.let { content.removeCallbacks(it) }
         val tick = object : Runnable {
             fun set(tv: android.widget.TextView, text: String) { if (tv.text.toString() != text) tv.text = text }
@@ -211,6 +235,118 @@ class SettingsActivity : Activity() {
                 render()
             }
             .show()
+    }
+
+    private fun chooseOfflineMapArea() {
+        val areas = OfflineMapCatalog.areas
+        AlertDialog.Builder(this)
+            .setTitle("اختر منطقة للتنزيل")
+            .setItems(areas.map { it.name }.toTypedArray()) { _, index ->
+                val area = areas[index]
+                val tiles = OfflineMapCatalog.estimatedTileCount(area)
+                if (tiles > OfflineMapCatalog.MAX_TILES) {
+                    Toast.makeText(this, "المنطقة أكبر من الحد المسموح للتنزيل.", Toast.LENGTH_LONG).show()
+                    return@setItems
+                }
+                val sizeMb = (OfflineMapCatalog.estimatedSizeBytes(area) / (1024 * 1024)).coerceAtLeast(1)
+                AlertDialog.Builder(this)
+                    .setTitle("تنزيل ${area.name}")
+                    .setMessage(
+                        "حوالي $tiles بلاطة وحجم تقريبي $sizeMb ميغابايت. " +
+                            "سيُستخدم اتصال الإنترنت الآن؛ التنزيل لا يحفظ البحث أو التوجيه للعمل دون اتصال.",
+                    )
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("تنزيل") { _, _ -> downloadOfflineMap(area, tiles) }
+                    .show()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun downloadOfflineMap(area: OfflineMapArea, expectedTiles: Long) {
+        offlineMapStatus?.text = "جارٍ تنزيل ${area.name}…"
+        OfflineMaps.startDownload(this, area, object : OfflineMapDownloadListener {
+            override fun onProgress(progress: OfflineMapProgress) {
+                val percent = (progress.completedTiles * 100 / expectedTiles).coerceIn(0, 99)
+                val downloadedMb = progress.downloadedBytes / (1024 * 1024)
+                offlineMapStatus?.text = "تنزيل ${area.name}: $percent٪ · $downloadedMb ميغابايت"
+            }
+
+            override fun onComplete(progress: OfflineMapProgress) {
+                val downloadedMb = progress.downloadedBytes / (1024 * 1024)
+                offlineMapStatus?.text = "اكتمل تنزيل ${area.name} · $downloadedMb ميغابايت"
+                refreshOfflineMaps()
+                Toast.makeText(this@SettingsActivity, "أصبحت المنطقة متاحة على الخريطة دون إنترنت.", Toast.LENGTH_LONG).show()
+            }
+
+            override fun onError(message: String) {
+                offlineMapStatus?.text = message
+                Toast.makeText(this@SettingsActivity, message, Toast.LENGTH_LONG).show()
+            }
+        })
+    }
+
+    private fun refreshOfflineMaps() {
+        OfflineMaps.listSaved(
+            this,
+            { maps ->
+                val summary = if (maps.isEmpty()) {
+                    "لا توجد خرائط محفوظة."
+                } else {
+                    "المحفوظة: ${maps.joinToString { it.name }}"
+                }
+                offlineMapStatus?.let { status ->
+                    if (!status.text.toString().startsWith("جارٍ تنزيل") &&
+                        !status.text.toString().startsWith("تنزيل ") &&
+                        !status.text.toString().startsWith("اكتمل تنزيل")
+                    ) {
+                        status.text = summary
+                    }
+                }
+            },
+            { error -> offlineMapStatus?.text = error },
+        )
+    }
+
+    private fun manageOfflineMaps() {
+        OfflineMaps.listSaved(
+            this,
+            { maps ->
+                if (maps.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setMessage("لا توجد خرائط محفوظة لحذفها.")
+                        .setPositiveButton("حسناً", null)
+                        .show()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("اختر خريطة لحذفها")
+                        .setItems(maps.map { it.name }.toTypedArray()) { _, index ->
+                            val selected = maps[index]
+                            AlertDialog.Builder(this)
+                                .setMessage("حذف خريطة ${selected.name} من مساحة التطبيق؟")
+                                .setNegativeButton("إلغاء", null)
+                                .setPositiveButton("حذف") { _, _ ->
+                                    OfflineMaps.delete(
+                                        this,
+                                        selected,
+                                        onComplete = {
+                                            offlineMapStatus?.text = "تم حذف ${selected.name}."
+                                            refreshOfflineMaps()
+                                        },
+                                        onError = { error ->
+                                            offlineMapStatus?.text = error
+                                            Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+                                        },
+                                    )
+                                }
+                                .show()
+                        }
+                        .setNegativeButton("إغلاق", null)
+                        .show()
+                }
+            },
+            { error -> Toast.makeText(this, error, Toast.LENGTH_LONG).show() },
+        )
     }
 
     private fun openOverlayPermission() {
