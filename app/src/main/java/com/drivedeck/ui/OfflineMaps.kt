@@ -207,8 +207,8 @@ object OfflineMaps {
         MapLibre.getInstance(context.applicationContext)
         OfflineManager.getInstance(context.applicationContext).listOfflineRegions(
             object : OfflineManager.ListOfflineRegionsCallback {
-                override fun onList(regions: Array<OfflineRegion>) {
-                    val saved = regions.mapNotNull { region ->
+                override fun onList(regions: Array<OfflineRegion>?) {
+                    val saved = regions.orEmpty().mapNotNull { region ->
                         val metadata = metadataFor(region) ?: return@mapNotNull null
                         val name = metadata.optString("name").takeIf(String::isNotBlank)
                             ?: return@mapNotNull null
@@ -228,16 +228,20 @@ object OfflineMaps {
         MapLibre.getInstance(context.applicationContext)
         OfflineManager.getInstance(context.applicationContext).listOfflineRegions(
             object : OfflineManager.ListOfflineRegionsCallback {
-                override fun onList(regions: Array<OfflineRegion>) {
-                    val region = regions.firstOrNull { it.id == savedMap.id && metadataFor(it) != null }
+                override fun onList(regions: Array<OfflineRegion>?) {
+                    val region = regions.orEmpty().firstOrNull { it.id == savedMap.id && metadataFor(it) != null }
                     if (region == null) {
                         mainHandler.post { onError("لم أجد هذه الخريطة المحفوظة.") }
                         return
                     }
                     region.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
-                        override fun onDelete() = mainHandler.post { onComplete() }
-                        override fun onError(error: String) =
+                        override fun onDelete() {
+                            mainHandler.post { onComplete() }
+                        }
+
+                        override fun onError(error: String) {
                             mainHandler.post { onError("تعذّر حذف الخريطة: $error") }
+                        }
                     })
                 }
 
