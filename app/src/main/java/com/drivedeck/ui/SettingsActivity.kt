@@ -102,6 +102,30 @@ class SettingsActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.autoStartMap = on }
         })
 
+        section("وضع الصوت")
+        content.addView(Ui.button(this, "الوضع: ${com.drivedeck.voice.VoiceMode.label(prefs.voiceMode)}") {
+            prefs.voiceMode = com.drivedeck.voice.VoiceMode.next(prefs.voiceMode)
+            render()
+        })
+        content.addView(Ui.label(this,
+            "دون إنترنت فقط: النموذج العربي على الجهاز، ولا يُرسل شيء. إنترنت فقط: محرك Google، بدون النموذج المحلي.",
+            13f, Ui.MUTED))
+
+        section("التعرف السحابي (اختياري)")
+        content.addView(CheckBox(this).apply {
+            text = "إذا لم أفهم الأمر، أرسل نصه (لا الصوت) إلى Google Gemini"
+            setTextColor(Ui.TEXT)
+            isChecked = prefs.cloudFallback
+            setOnCheckedChangeListener { _, on -> prefs.cloudFallback = on }
+        })
+        val keySaved = prefs.cloudApiKey.isNotBlank()
+        content.addView(Ui.button(this, if (keySaved) "مفتاح Gemini: محفوظ، اضغط للتغيير" else "مفتاح Gemini: غير محفوظ") {
+            askCloudKey()
+        })
+        content.addView(Ui.label(this,
+            "المفتاح يبقى على هذا الجهاز فقط. أنشئه من Google AI Studio. التعرف دون إنترنت يعمل بدونه.",
+            13f, Ui.MUTED))
+
         section("الأذونات")
         val granted = Settings.canDrawOverlays(this)
         content.addView(Ui.label(this, if (granted) "إذن العرض فوق التطبيقات: مفعّل" else "إذن العرض فوق التطبيقات: غير مفعّل", 15f,
@@ -206,6 +230,29 @@ class SettingsActivity : Activity() {
                 prefs.mapPackage = apps[which].packageName
                 render()
             }
+            .show()
+    }
+
+    private fun askCloudKey() {
+        val input = android.widget.EditText(this).apply {
+            hint = "AIza… (من Google AI Studio)"
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.cloudApiKey)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("مفتاح Gemini")
+            .setView(input)
+            .setPositiveButton("حفظ") { _, _ ->
+                prefs.cloudApiKey = input.text.toString()
+                render()
+            }
+            .setNeutralButton("حذف المفتاح") { _, _ ->
+                prefs.cloudApiKey = ""
+                render()
+            }
+            .setNegativeButton("إلغاء", null)
             .show()
     }
 

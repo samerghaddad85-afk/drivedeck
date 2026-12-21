@@ -65,4 +65,6 @@ dependencies {
     implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub on the JVM. The cloud reply parser needs a real one in tests.
+    testImplementation("org.json:json:20231013")
 }

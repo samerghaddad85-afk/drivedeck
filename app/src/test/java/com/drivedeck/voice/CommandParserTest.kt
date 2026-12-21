@@ -24,4 +24,10 @@ class CommandParserTest {
     @Test fun dialectOff() = assertEquals(Command.AcPower(false), p("طفي المكيف"))
     @Test fun dialectCooler() = assertEquals(Command.AcStep(-1), p("برد المكيف شوي"))
     @Test fun nBest() = assertEquals(Command.AcPower(true), CommandParser.parseBest(listOf("شغل المقيف", "شغل المكيف")) { false }.first)
+
+    // "ac" inside another word must not switch the A/C on. Found in review: "backup" matched "ac".
+    @Test fun openAppWithAcInsideWordIsNotAc() = assertEquals(Command.OpenApp("backup"), p("افتح backup"))
+    @Test fun openAppWithAcLetterInsideLatinIsNotAc() = assertEquals(Command.OpenApp("pacman"), p("افتح pacman"))
+    @Test fun openArabicNameWithAsyllableIsNotAc() = assertEquals(Command.OpenApp("اسيوط"), p("افتح اسيوط"))
+    @Test fun standaloneAcStillWorks() = assertEquals(Command.AcPower(true), p("افتح ac"))
 }
