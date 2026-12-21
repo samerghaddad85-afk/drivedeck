@@ -102,6 +102,15 @@ class SettingsActivity : Activity() {
             setOnCheckedChangeListener { _, on -> prefs.autoStartMap = on }
         })
 
+        section("وضع الصوت")
+        content.addView(Ui.button(this, "الوضع: ${com.drivedeck.voice.VoiceMode.label(prefs.voiceMode)}") {
+            prefs.voiceMode = com.drivedeck.voice.VoiceMode.next(prefs.voiceMode)
+            render()
+        })
+        content.addView(Ui.label(this,
+            "دون إنترنت فقط: النموذج العربي على الجهاز، ولا يُرسل شيء. إنترنت فقط: محرك Google، بدون النموذج المحلي.",
+            13f, Ui.MUTED))
+
         section("التعرف السحابي (اختياري)")
         content.addView(CheckBox(this).apply {
             text = "إذا لم أفهم الأمر، أرسل نصه (لا الصوت) إلى Google Gemini"

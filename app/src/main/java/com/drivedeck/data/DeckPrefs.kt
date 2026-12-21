@@ -108,6 +108,11 @@ class DeckPrefs(context: Context) {
         get() = sp.getBoolean("cloudFallback", false)
         set(v) = sp.edit().putBoolean("cloudFallback", v).apply()
 
+    /** Voice mode: auto, offline or online. See VoiceMode. */
+    var voiceMode: String
+        get() = com.drivedeck.voice.VoiceMode.normalize(sp.getString("voiceMode", null))
+        set(v) = sp.edit().putString("voiceMode", com.drivedeck.voice.VoiceMode.normalize(v)).apply()
+
     /** The driver's own API key. Stored on this device only, never in the APK. */
     var cloudApiKey: String
         get() = sp.getString("cloudApiKey", "") ?: ""

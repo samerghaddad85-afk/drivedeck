@@ -361,7 +361,24 @@ class MainActivity : Activity() {
             Toast.makeText(this, "اسمح بالمايكروفون ثم اضغط مرة ثانية. عبر ADB: adb shell pm grant $packageName android.permission.RECORD_AUDIO", Toast.LENGTH_LONG).show()
             return
         }
-        voice.start()
+        if (prefs.voiceMode == com.drivedeck.voice.VoiceMode.OFFLINE) {
+            startOffline()
+        } else {
+            voice.start()
+        }
+    }
+
+    /** Vosk only. Nothing leaves the device in this mode. */
+    private fun startOffline() {
+        if (!offline.isReady()) {
+            Toast.makeText(this, "حمّل النموذج العربي من الإعدادات أولاً", Toast.LENGTH_LONG).show()
+            return
+        }
+        offline.listen(
+            onListening = { on -> Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" },
+            onResult = { runCommand(it) },
+            onError = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
+        )
     }
 
     /** Long press on the mic: type the command instead of speaking it. */
@@ -377,12 +394,9 @@ class MainActivity : Activity() {
 
     /** Online recognition is missing or failed: use the offline model if installed, else the system dialog. */
     private fun fallbackVoice() {
-        if (offline.isReady()) {
-            offline.listen(
-                onListening = { on -> Ui.setOn(micButton, on); micButton.text = if (on) "أسمعك…" else "🎤 أمر صوتي" },
-                onResult = { runCommand(it) },
-                onError = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() },
-            )
+        // Online-only mode never uses the offline model, even when it is installed.
+        if (com.drivedeck.voice.VoiceMode.allowsVosk(prefs.voiceMode) && offline.isReady()) {
+            startOffline()
         } else {
             openSystemVoiceDialog()
         }
@@ -436,7 +450,8 @@ class MainActivity : Activity() {
         lastHeard = text
         lastHeardAt = System.currentTimeMillis()
         val key = prefs.cloudApiKey
-        if (cmd == Command.Unknown && prefs.cloudFallback && key.isNotBlank()) {
+        val cloudAllowed = com.drivedeck.voice.VoiceMode.allowsCloudIntent(prefs.voiceMode)
+        if (cmd == Command.Unknown && cloudAllowed && prefs.cloudFallback && key.isNotBlank()) {
             // Text only goes out, and only when the driver opted in. The network call stays off the UI thread.
             Toast.makeText(this, "أسأل الخدمة السحابية…", Toast.LENGTH_SHORT).show()
             Thread {
