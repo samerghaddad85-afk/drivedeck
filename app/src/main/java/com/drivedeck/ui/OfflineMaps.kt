@@ -1,7 +1,6 @@
 package com.drivedeck.ui
 
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONException
@@ -13,8 +12,6 @@ import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionDefinition
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
-import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.floor
@@ -89,7 +86,6 @@ object OfflineMapCatalog {
 object OfflineMaps {
     const val DOWNLOADS_ENABLED = false
     private const val METADATA_OWNER = "drivedeck"
-    private const val STYLE_FILENAME = "drivedeck-osm-dark-offline-v1.json"
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
 
@@ -128,7 +124,7 @@ object OfflineMaps {
         try {
             MapLibre.getInstance(context.applicationContext)
             val manager = OfflineManager.getInstance(context.applicationContext)
-            val definition = regionDefinition(context, area)
+            val definition = regionDefinition(area)
             val metadata = JSONObject()
                 .put("owner", METADATA_OWNER)
                 .put("areaId", area.id)
@@ -192,10 +188,6 @@ object OfflineMaps {
                     }
                 },
             )
-        } catch (e: IOException) {
-            val callback = listener
-            clearActiveDownload(null)
-            callback?.let { deliverError(it, "تعذّر تجهيز ملف الخريطة: ${e.message}") }
         } catch (e: IllegalStateException) {
             val callback = listener
             clearActiveDownload(null)
@@ -256,27 +248,18 @@ object OfflineMaps {
         listener = null
     }
 
-    private fun regionDefinition(context: Context, area: OfflineMapArea): OfflineRegionDefinition {
+    private fun regionDefinition(area: OfflineMapArea): OfflineRegionDefinition {
         val bounds = LatLngBounds.Builder()
             .include(LatLng(area.north, area.east))
             .include(LatLng(area.south, area.west))
             .build()
         return OfflineTilePyramidRegionDefinition(
-            styleUri(context),
+            OsmNavigationView.OSM_STYLE_URI,
             bounds,
             OfflineMapCatalog.MIN_ZOOM.toDouble(),
             area.maxZoom.toDouble(),
             1f,
         )
-    }
-
-    private fun styleUri(context: Context): String {
-        val styleFile = File(context.filesDir, STYLE_FILENAME)
-        val styleJson = OsmNavigationView.OSM_STYLE
-        if (!styleFile.exists() || styleFile.readText(Charsets.UTF_8) != styleJson) {
-            styleFile.writeText(styleJson, Charsets.UTF_8)
-        }
-        return Uri.fromFile(styleFile).toString()
     }
 
     private fun metadataFor(region: OfflineRegion): JSONObject? = try {

@@ -15,9 +15,9 @@ Free, open source launcher for BYD DiLink 3 head units (Android 10). English sum
 ## المزايا
 
 - شاشة رئيسية بشبكة تطبيقات، وشريط سفلي للتطبيقات المثبّتة (اضغط مطولاً لتثبيت تطبيق أو إزالته).
-- خريطة ليلية داكنة ببيانات OpenStreetMap، مدمجة في مساحة الشاشة الرئيسية، مع زر في الشريط السفلي للتبديل إلى شبكة التطبيقات.
+- خريطة ليلية داكنة ببيانات OpenStreetMap من OpenFreeMap، لا تحتاج مفتاح API، مدمجة في مساحة الشاشة الرئيسية، مع زر في الشريط السفلي للتبديل إلى شبكة التطبيقات.
 - البحث عن وجهة ورسم مسار القيادة وتعليمات انعطاف مرئية عبر خدمات OpenStreetMap العامة. البحث يرسل نص الوجهة، والتوجيه يرسل إحداثيات موقع السيارة إلى خدمة عامة؛ البحث والتوجيه دون اتصال غير متاحين.
-- تُعرض نسبة OpenStreetMap وCARTO على الخريطة، ورخصة MapLibre المضمّنة متاحة من الإعدادات ← التراخيص.
+- تُعرض نسبة OpenStreetMap وOpenFreeMap على الخريطة، ورخصة MapLibre المضمّنة متاحة من الإعدادات ← التراخيص.
 - دعم تنزيل مناطق الخريطة قيد الإعداد، لكنه متوقف حالياً حتى نتأكد من سماح مزوّد البلاطات بالتنزيل دون اتصال؛ البحث والتوجيه يحتاجان الإنترنت.
 - شريط علوي ترتّب عناصره وتخفيها من الإعدادات.
 - لوحة مكيف عائمة تظهر فوق أي تطبيق. تُسحب وتكبّر وتصغّر.
@@ -92,4 +92,4 @@ Apache License 2.0. انظر `LICENSE`. يستعمل المشروع مكتبة V
 
 ## English summary
 
-DriveDeck is a free launcher for BYD DiLink 3 (Android 10): an embedded dark OpenStreetMap view with online destination search and visual driving directions, an app grid, floating AC panel, now-playing card, and Arabic voice commands (the downloaded Vosk model is used directly offline). Offline map downloads are not enabled until the tile provider's offline-use terms are confirmed; place search and route requests need internet. Search text and vehicle coordinates are sent to public OpenStreetMap/CARTO services. AC control is still a simulator until a lawful way to reach the car's climate is found. Install with `adb install -r app-debug.apk` and the permission commands above. Contributions are welcome: do not submit code copied from commercial apps or BYD system apps, and do not bypass permission checks. Apache 2.0.
+DriveDeck is a free launcher for BYD DiLink 3 (Android 10): an embedded dark OpenStreetMap view provided by OpenFreeMap (no API key required) with online destination search and visual driving directions, an app grid, floating AC panel, now-playing card, and Arabic voice commands (the downloaded Vosk model is used directly offline). Offline map downloads are not enabled; place search and route requests need internet. Search text and vehicle coordinates are sent to public OpenStreetMap services. AC control is still a simulator until a lawful way to reach the car's climate is found. Install with `adb install -r app-debug.apk` and the permission commands above. Contributions are welcome: do not submit code copied from commercial apps or BYD system apps, and do not bypass permission checks. Apache 2.0.
