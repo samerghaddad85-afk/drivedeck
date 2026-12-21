@@ -30,6 +30,7 @@ import com.drivedeck.data.DeckPrefs
 import com.drivedeck.media.NowPlaying
 import com.drivedeck.service.OverlayService
 import com.drivedeck.voice.Command
+import com.drivedeck.voice.CloudIntentFallback
 import com.drivedeck.voice.CommandParser
 import com.drivedeck.voice.OfflineVoice
 import com.drivedeck.voice.VoiceController
@@ -434,6 +435,20 @@ class MainActivity : Activity() {
         val (cmd, text) = CommandParser.parseBest(candidates) { findApp(it) != null }
         lastHeard = text
         lastHeardAt = System.currentTimeMillis()
+        val key = prefs.cloudApiKey
+        if (cmd == Command.Unknown && prefs.cloudFallback && key.isNotBlank()) {
+            // Text only goes out, and only when the driver opted in. The network call stays off the UI thread.
+            Toast.makeText(this, "أسأل الخدمة السحابية…", Toast.LENGTH_SHORT).show()
+            Thread {
+                val cloud = CloudIntentFallback(key).recognize(text)
+                runOnUiThread { perform(cloud ?: Command.Unknown, text) }
+            }.start()
+            return
+        }
+        perform(cmd, text)
+    }
+
+    private fun perform(cmd: Command, text: String) {
         if (useStockAc() && (cmd is Command.AcPower || cmd is Command.AcSet || cmd is Command.AcStep)) {
             openStockAc()
             Toast.makeText(this, "فتحت شاشة المكيف. التحكم بالصوت غير متاح بعد", Toast.LENGTH_LONG).show()

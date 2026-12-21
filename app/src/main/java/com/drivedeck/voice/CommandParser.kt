@@ -80,7 +80,9 @@ object CommandParser {
         val t = normalize(raw)
         if (t.isEmpty()) return Command.Unknown
 
-        if (any(t, "مكيف", "تكييف", "التكييف", "اسي", "ac")) {
+        // "ac" and "اسي" must be whole words. As substrings they hit "backup", "pacman", "اسيوط".
+        val acWord = t.split(' ').any { it == "ac" || it == "اسي" }
+        if (any(t, "مكيف", "تكييف", "التكييف") || acWord) {
             val temp = temperature(t)
             return when {
                 any(t, "اطفي", "اطفئ", "طفي", "طفيلي", "سكر", "اغلق", "وقف", "ايقاف", "اوقف", "فصل") -> Command.AcPower(false)
