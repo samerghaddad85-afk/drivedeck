@@ -23,6 +23,15 @@ object Ui {
     fun dp(ctx: Context, v: Int): Int =
         (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
+    /** Short side of the head unit screen in centimetres (28.3 x 15.9 cm, 1920 x 1080 px). */
+    const val SCREEN_SHORT_SIDE_CM = 15.9f
+
+    /** Converts centimetres to physical pixels on the head unit, so a 2 cm offset stays 2 cm. */
+    fun cmToPx(ctx: Context, cm: Float): Int {
+        val m = ctx.resources.displayMetrics
+        return (minOf(m.widthPixels, m.heightPixels) * cm / SCREEN_SHORT_SIDE_CM).toInt()
+    }
+
     fun rounded(color: Int, radiusPx: Float): GradientDrawable =
         GradientDrawable().apply {
             setColor(color)
