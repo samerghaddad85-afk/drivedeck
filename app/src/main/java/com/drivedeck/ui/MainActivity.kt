@@ -110,9 +110,20 @@ class MainActivity : Activity() {
             background = Ui.card(context)
         }
 
+        micButton = Ui.button(this, "🎤 أمر صوتي") { startVoice() }
+        micButton.setOnLongClickListener { askTypedCommand(); true }
+
         val gap = Ui.dp(this, 12)
-        root.setPadding(gap, gap, gap, gap)
-        root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // The voice button sits at the top-left, 2 cm below the top edge of the screen.
+        root.setPadding(gap, Ui.cmToPx(this, 2f), gap, gap)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(micButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(0, 0, gap, 0) })
+        header.addView(topBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(mediaCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(dock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
@@ -126,6 +137,8 @@ class MainActivity : Activity() {
             buildDock()
             true
         }
+
+        requestRuntimePermissions()
 
         // Once per process: returning to the launcher from the map must not reopen it.
         if (savedInstanceState == null && !mapAutoStarted && prefs.autoStartMap &&
@@ -315,10 +328,6 @@ class MainActivity : Activity() {
         val prev = Ui.button(this, "⏮") { nowPlaying.previous(); refreshMedia() }
         val play = Ui.button(this, "⏯") { nowPlaying.playPause(); refreshMedia() }
         val next = Ui.button(this, "⏭") { nowPlaying.next(); refreshMedia() }
-        micButton = Ui.button(this, "🎤 أمر صوتي") { startVoice() }
-        micButton.setOnLongClickListener { askTypedCommand(); true }
-        mediaCard.addView(micButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { setMargins(0, 0, Ui.dp(this@MainActivity, 16), 0) })
         mediaCard.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         for (b in listOf(prev, play, next)) {
             mediaCard.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -451,9 +460,10 @@ class MainActivity : Activity() {
         lastHeardAt = System.currentTimeMillis()
         val key = prefs.cloudApiKey
         val cloudAllowed = com.drivedeck.voice.VoiceMode.allowsCloudIntent(prefs.voiceMode)
-        if (cmd == Command.Unknown && cloudAllowed && prefs.cloudFallback && key.isNotBlank()) {
-            // Text only goes out, and only when the driver opted in. The network call stays off the UI thread.
-            Toast.makeText(this, "أسأل الخدمة السحابية…", Toast.LENGTH_SHORT).show()
+        if (cmd == Command.Unknown && cloudAllowed && prefs.cloudFallback && key.isNotBlank() && isOnline()) {
+            // Only text goes out, and only with the driver's own key. Without internet the command stays local.
+            // The network call stays off the UI thread.
+            Toast.makeText(this, "أسأل Gemini…", Toast.LENGTH_SHORT).show()
             Thread {
                 val cloud = CloudIntentFallback(key).recognize(text)
                 runOnUiThread { perform(cloud ?: Command.Unknown, text) }
@@ -461,6 +471,27 @@ class MainActivity : Activity() {
             return
         }
         perform(cmd, text)
+    }
+
+    /** Asks for the runtime permissions the app needs. System-level permissions are not requested or bypassed here. */
+    private fun requestRuntimePermissions() {
+        val wanted = mutableListOf(
+            android.Manifest.permission.RECORD_AUDIO,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 33) wanted += android.Manifest.permission.POST_NOTIFICATIONS
+        val missing = wanted.filter {
+            checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 42)
+    }
+
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private fun perform(cmd: Command, text: String) {

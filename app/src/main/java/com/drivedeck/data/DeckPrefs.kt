@@ -101,11 +101,11 @@ class DeckPrefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoStartMap", v).apply()
 
     /**
-     * Send unrecognised command TEXT (never audio) to Google's Gemini API.
-     * Off by default. Needs the driver's own key below.
+     * Send unrecognised command TEXT (never audio) to Google's Gemini API when online.
+     * On by default. Needs the driver's own key below. Offline commands stay local.
      */
     var cloudFallback: Boolean
-        get() = sp.getBoolean("cloudFallback", false)
+        get() = sp.getBoolean("cloudFallback", true)
         set(v) = sp.edit().putBoolean("cloudFallback", v).apply()
 
     /** Voice mode: auto, offline or online. See VoiceMode. */
