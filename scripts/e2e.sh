@@ -3,6 +3,10 @@
 set -u
 adb wait-for-device
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+# Grant the runtime permissions up front, so the permission dialog does not cover the UI under test.
+for p in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
+  adb shell pm grant com.drivedeck android.permission.$p || true
+done
 mkdir -p artifacts
 python3 scripts/ui.py 2>&1 | tee artifacts/results.txt
 status=${PIPESTATUS[0]}
