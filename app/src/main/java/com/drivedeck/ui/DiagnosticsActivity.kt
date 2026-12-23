@@ -79,6 +79,31 @@ class DiagnosticsActivity : Activity() {
             .map { it.serviceInfo.packageName }
         line("خدمات التعرف: ${if (engines.isEmpty()) "لا يوجد" else engines.joinToString()}")
 
+        head("أذونات BYDAUTO")
+        line("هذا فحص قراءة فقط. لا يطلب أي صلاحية جديدة ولا يستدعي أي دالة تكييف.", Ui.MUTED, 12f)
+        listOf(
+            "android.permission.BYDAUTO_AC_GET",
+            "android.permission.BYDAUTO_AC_SET",
+            "android.permission.BYDAUTO_AC_COMMON",
+        ).forEach { perm ->
+            val granted = checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+            line("$perm عند DriveDeck: ${if (granted) "ممنوح" else "غير ممنوح"}")
+        }
+        val bydPerms = try {
+            packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+                .flatMap { it.permissions.orEmpty().toList() }
+                .filter { it.name?.contains("byd", ignoreCase = true) == true }
+                .distinctBy { it.name }
+                .sortedBy { it.name }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (bydPerms.isEmpty()) {
+            line("لا توجد أذونات باسمها byd معرّفة على هذا الجهاز (أو تعذّرت قراءتها).", Ui.MUTED)
+        } else {
+            bydPerms.forEach { info -> line("${info.name} — ${protectionLabel(info)} — يعرّفها ${info.packageName}", Ui.TEXT, 13f) }
+        }
+
         head("جلسات الموسيقى")
         val sessions = NowPlaying(this).describeSessions()
         if (sessions.isEmpty()) line("لا توجد. شغّل أغنية ثم افتح هذه الشاشة.", Ui.MUTED)
@@ -142,6 +167,13 @@ class DiagnosticsActivity : Activity() {
         } catch (e: SecurityException) {
             Toast.makeText(this, "النظام يمنع فتحه من خارج التطبيق", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun protectionLabel(info: android.content.pm.PermissionInfo): String = when (info.protection) {
+        android.content.pm.PermissionInfo.PROTECTION_NORMAL -> "normal (أي تطبيق يقدر يطلبها)"
+        android.content.pm.PermissionInfo.PROTECTION_DANGEROUS -> "dangerous (تحتاج موافقة المستخدم)"
+        android.content.pm.PermissionInfo.PROTECTION_SIGNATURE -> "signature (تحتاج نفس توقيع بناء النظام، DriveDeck لا يملكه)"
+        else -> "غير معروف (${info.protection})"
     }
 
     private fun yes(b: Boolean) = if (b) "نعم" else "لا"
